@@ -510,6 +510,10 @@
     .glass-dark .tb-dd.open > .tb-dd-trigger i {
       color: #ffffff !important;
     }
+    body.wt-cursor-hidden,
+    body.wt-cursor-hidden * {
+      cursor: none !important;
+    }
   </style>
 </head>
 <body class="bg-slate-100 text-slate-900">
@@ -1396,6 +1400,7 @@
             <button id="btn-import-json" type="button" class="px-1.5 py-1 text-[10px] font-semibold rounded border border-slate-300 bg-white/80 text-slate-800 hover:bg-slate-100 transition">นำเข้า JSON</button>
             <input id="input-import-json" type="file" accept=".json" class="hidden" />
           </div>
+          <button id="btn-export-html" type="button" title="ดาวน์โหลดไฟล์ .html ฉบับใหม่ที่ฝังค่าแก้ไขโครงสร้าง ลบ/เพิ่ม และ Progress ทั้งหมดไว้ในตัวไฟล์" class="w-full py-1.5 px-2 text-[10px] font-semibold rounded border border-blue-500/40 bg-blue-600 text-white hover:bg-blue-700 transition">บันทึกเป็นไฟล์ HTML (ฝังค่าแก้ไขทั้งหมด)</button>
           <button id="btn-reset-all" type="button" class="w-full text-[10px] text-rose-600 hover:underline font-medium text-right">รีเซ็ตทุกโครงสร้างกลับค่าเดิม</button>
         </div>
       </details>
@@ -2032,7 +2037,7 @@
   <div id="wt-lock-banner" class="hidden fixed top-[74px] left-1/2 -translate-x-1/2 z-30 pointer-events-none">
     <div id="wt-lock-banner-inner" class="px-3.5 py-1.5 rounded-full bg-slate-900/85 text-white text-[11px] font-semibold shadow-lg border border-emerald-400/60 flex items-center gap-2">
       <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-      <span id="wt-lock-banner-text">คลิกกลางจอเพื่อล็อกเมาส์แบบเกม (กด ESC เพื่อออกจากโหมดเดินสำรวจ)</span>
+      <span id="wt-lock-banner-text">คลิกค้างแล้วลากเพื่อหันมอง 360° • ถือสกัดไฟฟ้า (ESC ออกจากโหมด)</span>
     </div>
   </div>
 
@@ -2048,22 +2053,24 @@
   </div>
 
   <!-- Floating First-Person Walkthrough & Clear Headroom HUD -->
-  <div id="walkthrough-hud" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-30 glass-light rounded-2xl shadow-2xl border border-emerald-500/50 px-3.5 py-2.5 w-[min(640px,calc(100vw-24px))] space-y-2 text-xs">
+  <div id="walkthrough-hud" class="hidden fixed bottom-3 left-3 z-30 glass-light rounded-2xl shadow-2xl border border-emerald-500/50 px-3 py-2 w-[min(420px,calc(100vw-24px))] space-y-1.5 text-xs">
     <div class="flex items-center justify-between gap-2 flex-wrap border-b border-slate-200/80 pb-1.5">
       <div class="flex items-center gap-2 min-w-0">
         <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0"></span>
         <span class="font-bold text-slate-800 truncate">โหมดเดินสำรวจเสมือนจริง (Walkthrough)</span>
-        <span id="wt-hint-text" class="hidden sm:inline text-[10px] text-slate-500">เลื่อนเมาส์: หันมอง (คลิกฉากเพื่อล็อกเมาส์แบบเกม) • W/A/S/D: เดิน • Q/E: ขึ้น/ลง • Shift: เร็ว</span>
+        <span id="wt-hint-text" class="hidden text-[10px] text-slate-500">คลิกค้างลากเพื่อหัน • WASD เดิน</span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
         <label class="flex items-center gap-1 text-[10px] font-semibold text-emerald-800 cursor-pointer select-none bg-emerald-500/10 px-2 py-0.5 rounded-md">
           <input type="checkbox" id="wt-floor-snap" checked class="accent-emerald-600 w-3 h-3 cursor-pointer" />
           <span>เดินตามพื้น/ทางลาด</span>
         </label>
-        <button id="btn-wt-exit" type="button" class="px-2.5 py-1 text-[10px] font-bold rounded-md bg-rose-600 text-white hover:bg-rose-700 transition" title="กด ESC หรือ X เพื่อออกจากโหมดเดินโดยไม่หลุดเต็มหน้าจอ">ออกจากโหมดเดิน (ESC)</button>
+        <button id="btn-wt-toggle-hud" type="button" class="px-2 py-1 text-[10px] font-semibold rounded-md bg-slate-200/90 text-slate-700 hover:bg-slate-300 transition" title="ย่อ/ขยายแถบข้อมูลด้านล่าง">ย่อแถบ</button>
+        <button id="btn-wt-exit" type="button" class="px-2 py-1 text-[10px] font-bold rounded-md bg-rose-600 text-white hover:bg-rose-700 transition" title="กด ESC หรือ X เพื่อออกจากโหมดเดินโดยไม่หลุดเต็มหน้าจอ">ออก (ESC)</button>
       </div>
     </div>
 
+    <div id="wt-hud-body" class="space-y-1.5">
     <!-- Live Telemetry: Position, Eye EL, Clear Headroom -->
     <div class="grid grid-cols-3 gap-1.5 text-center">
       <div class="rounded-lg bg-slate-500/10 px-2 py-1">
@@ -2099,6 +2106,7 @@
         <button type="button" data-wt-hold="down" class="px-1.5 py-1 text-[10px] font-bold rounded bg-slate-200/90 hover:bg-slate-300 text-slate-800 select-none" title="ลง (Q)">-EL</button>
         <button type="button" id="btn-wt-jump" class="px-2 py-1 text-[10px] font-bold rounded bg-emerald-600 hover:bg-emerald-700 text-white select-none" title="กระโดด (Spacebar)">กระโดด</button>
       </div>
+    </div>
     </div>
   </div>
 
@@ -2440,7 +2448,7 @@
 
         // --- ROW BD.2 (z = 10.550) ---
         { id: 17, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2A', gridX: 'B1',    gridZ: 'BD.2', x: 0.000,   z: 10.550, w: 3.85, d: 3.332, tof: -1.25, bof: -2.85, pco: -2.75, dia: 0.8, piles: f3Piles(false), cat: 'd80', shape: 'triUp' },
-        { id: 18, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2A', gridX: 'B2.1',  gridZ: 'BD.2', x: 7.700,   z: 10.550, w: 3.85, d: 3.332, tof: -0.80, bof: -2.40, pco: -2.30, dia: 0.8, piles: f3Piles(false), cat: 'd80', shape: 'triUp' },
+        { id: 18, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2A', gridX: 'B2',    gridZ: 'BD.2', x: 5.200,   z: 10.550, w: 3.85, d: 3.332, tof: -0.80, bof: -2.40, pco: -2.30, dia: 0.8, piles: f3Piles(false), cat: 'd80', shape: 'triUp' },
         { id: 19, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2',  gridX: 'B5',    gridZ: 'BD.2', x: 23.700,  z: 10.550, w: 3.85, d: 3.332, tof: -5.00, bof: -6.60, pco: -6.50, dia: 0.8, piles: f3Piles(false), cat: 'f3deep', shape: 'triUp', note: 'ฐานรากโซนลึกใต้พื้นถังน้ำ SBWT-1 (T.O.F. -5.00 ม.)' },
         { id: 20, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2',  gridX: 'B6',    gridZ: 'BD.2', x: 28.900,  z: 10.550, w: 3.85, d: 3.332, tof: -5.00, bof: -6.60, pco: -6.50, dia: 0.8, piles: f3Piles(false), cat: 'f3deep', shape: 'triUp', note: 'ฐานรากโซนลึกใต้พื้นถังน้ำ SBWT-1 (T.O.F. -5.00 ม.)' },
         { id: 21, mark: 'F3(D80)',     short: 'F3',     col: 'CPB-2',  gridX: 'B7',    gridZ: 'BD.2', x: 34.100,  z: 10.550, w: 3.85, d: 3.332, tof: -5.00, bof: -6.60, pco: -6.50, dia: 0.8, piles: f3Piles(false), cat: 'f3deep', shape: 'triUp', note: 'ฐานรากโซนลึกใต้พื้นถังน้ำ SBWT-1 (T.O.F. -5.00 ม.)' },
@@ -2458,7 +2466,7 @@
 
         // --- ROW BF (z = 15.350) ---
         { id: 31, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-5',  gridX: 'B1',    gridZ: 'BF', x: 0.000,   z: 15.350, w: 4.50, d: 6.333, tof: -1.25, bof: -3.25, pco: -3.15, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
-        { id: 32, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-6',  gridX: 'B2.1',  gridZ: 'BF', x: 7.700,   z: 15.350, w: 4.50, d: 6.333, tof: -0.80, bof: -2.80, pco: -2.70, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
+        { id: 32, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-6',  gridX: 'B2',    gridZ: 'BF', x: 5.200,   z: 15.350, w: 4.50, d: 6.333, tof: -0.80, bof: -2.80, pco: -2.70, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
         { id: 33, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-8',  gridX: 'B5',    gridZ: 'BF', x: 23.700,  z: 15.350, w: 4.50, d: 6.333, tof: -1.20, bof: -3.20, pco: -3.10, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
         { id: 34, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-8',  gridX: 'B6',    gridZ: 'BF', x: 28.900,  z: 15.350, w: 4.50, d: 6.333, tof: -1.20, bof: -3.20, pco: -3.10, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
         { id: 35, mark: 'F5(D100)',     short: 'F5',     col: 'CTB-8',  gridX: 'B7',    gridZ: 'BF', x: 34.100,  z: 15.350, w: 4.50, d: 6.333, tof: -1.20, bof: -3.20, pco: -3.10, dia: 1.0, piles: f5Piles(), cat: 'f5', shape: 'box' },
@@ -2471,7 +2479,7 @@
 
         // --- ROW BJ (z = 25.900) ---
         { id: 42, mark: 'F6B(D100)_RV', short: 'F6B_RV', col: 'CTB-3',  gridX: 'B1',        gridZ: 'BJ', x: 0.000,   z: 25.900, w: 7.00, d: 4.50, tof: -1.25, bof: -4.35, pco: -4.25, dia: 1.0, piles: gridPiles(3,2,2.5,2.5), cat: 'f6', shape: 'box', note: 'ฐานรากปรับแก้ (_RV) ความหนาพิเศษ 3.10 ม. (หนาที่สุดในกลุ่มฐานรากเดี่ยว)' },
-        { id: 43, mark: 'F6B(D100)_RV', short: 'F6B_RV', col: 'CTB-4',  gridX: 'B2.1',      gridZ: 'BJ', x: 7.800,   z: 25.900, w: 7.00, d: 4.50, tof: -1.10, bof: -4.20, pco: -4.10, dia: 1.0, piles: gridPiles(3,2,2.5,2.5), cat: 'f6', shape: 'box', note: 'ฐานรากปรับแก้ (_RV) ความหนาพิเศษ 3.10 ม.' },
+        { id: 43, mark: 'F6B(D100)_RV', short: 'F6B_RV', col: 'CTB-4',  gridX: 'B2.2',      gridZ: 'BJ', x: 7.800,   z: 25.900, w: 7.00, d: 4.50, tof: -1.10, bof: -4.20, pco: -4.10, dia: 1.0, piles: gridPiles(3,2,2.5,2.5), cat: 'f6', shape: 'box', note: 'ฐานรากปรับแก้ (_RV) ความหนาพิเศษ 3.10 ม.' },
         { id: 44, mark: 'F4B1(D100)_MO',short: 'F4B1_MO',col: 'CTB-1',  gridX: 'B3.1',      gridZ: 'BJ', x: 15.600,  z: 25.900, w: 4.50, d: 6.70, tof: -1.10, bof: -3.10, pco: -3.00, dia: 1.0, piles: [[-1.25,-2.35],[1.25,-2.35],[-1.25,2.35],[1.25,2.35]], cat: 'f4', shape: 'box', note: 'ฐานรากปรับแก้ (_MO) ขยายตัวเนื่องจากพบเสาเข็มเดิมมีปัญหา (FAIL)' },
         { id: 45, mark: 'F4(D100)',     short: 'F4',     col: 'CTB-1',  gridX: 'B4–B5',     gridZ: 'BJ', x: 20.800,  z: 25.900, w: 4.50, d: 4.50, tof: -1.10, bof: -3.10, pco: -3.00, dia: 1.0, piles: gridPiles(2,2,2.5,2.5), cat: 'f4', shape: 'box' },
         { id: 46, mark: 'F4(D100)',     short: 'F4',     col: 'CTB-1',  gridX: 'B5–B6',     gridZ: 'BJ', x: 26.000,  z: 25.900, w: 4.50, d: 4.50, tof: -1.10, bof: -3.10, pco: -3.00, dia: 1.0, piles: gridPiles(2,2,2.5,2.5), cat: 'f4', shape: 'box' },
@@ -3583,7 +3591,7 @@
         // and divide each clear span into exact non-overlapping stalls per LA-GF-C101/C201
         const bjCols = [
           { x: 0.000,   w: 0.54, d: 3.64, z: 25.900 }, // CTB-3 (B1)
-          { x: 7.800,   w: 0.54, d: 3.64, z: 25.900 }, // CTB-4 (B2.1)
+          { x: 7.800,   w: 0.54, d: 3.64, z: 25.900 }, // CTB-4 (B2.2)
           { x: 15.600,  w: 0.39, d: 2.99, z: 25.900 }, // CTB-1 (B3.1)
           { x: 20.800,  w: 0.39, d: 2.99, z: 25.900 }, // CTB-1 (B4-B5)
           { x: 26.000,  w: 0.39, d: 2.99, z: 25.900 }, // CTB-1 (B5-B6)
@@ -5148,7 +5156,7 @@
         { mark: 'SG-2 โซน ST-1B & LCWB-2 (B3–B4)', style: 'high', x1: 10.40, x2: 18.50, z1: 11.445, z2: 17.75, top: 0.20, thick: 0.15, holes: [[13.775, 15.925, 13.375, 17.65]] },
         { mark: 'SG-9 (B4–B8.3 / BD.2–BF)', style: 'high', x1: 18.50, x2: 44.50, z1: 13.14, z2: 17.75, top: 0.20, thick: 0.15, holes: [] },
         {
-          mark: 'SG-9 โถงลิฟต์ LCWB-1 (B8.3–B9.1)', style: 'high', x1: 44.50, x2: 56.91, z1: 13.00, z2: 18.20, top: 0.20, thick: 0.15,
+          mark: 'SG-9 โถงลิฟต์ LCWB-1 (B8.3–B9.1)', style: 'high', x1: 56.60, x2: 56.91, z1: 13.00, z2: 18.20, top: 0.20, thick: 0.15,
           holes: [
             [44.715, 46.865, 13.375, 17.975],
             [49.865, 52.015, 13.375, 17.975],
@@ -5447,10 +5455,8 @@
         {"mark": "BG-19", "w": 0.3, "top": 0.05, "bot": -1.15, "x1": 10.4, "x2": 18.5, "z1": 9.2, "z2": 9.2, "grid": "B3–B4 / เหนือ MATB25"},
         {"mark": "BG-19", "w": 0.3, "top": 0.2, "bot": -1, "x1": 10.4, "x2": 18.5, "z1": 11.445, "z2": 11.445, "grid": "B3–B4 / แนว BD.1"},
         {"mark": "BG-10", "w": 0.3, "top": -0.05, "bot": -0.85, "x1": 38.5, "x2": 56.6, "z1": 8.14, "z2": 8.14, "grid": "B8–B9.1 / เหนือ BD.1 (Y=8.67 ม.)"},
-        {"mark": "BG-23C", "w": 0.3, "top": 0.15, "bot": -0.75, "x1": 64.3, "x2": 69.775, "z1": 3.6, "z2": 3.6, "grid": "B11–B11.1 / แนว BC"},
         {"mark": "B2", "w": 0.3, "top": -0.055, "bot": -1.155, "x1": 72.9, "x2": 80.6, "z1": 6.425, "z2": 6.425, "grid": "B12–B13 / คาน B2 ขอบใต้ Sump 1B"},
         {"mark": "BG-14X", "w": 0.3, "top": 0.15, "bot": -0.75, "x1": 64.3, "x2": 103.7, "z1": 8.8, "z2": 8.8, "grid": "B11–B16 / ขอบใต้ Ramp/BD.1"},
-        {"mark": "BG-11C", "w": 0.3, "top": 0.15, "bot": -0.9, "x1": 88.3, "x2": 103.7, "z1": 8.15, "z2": 8.15, "grid": "B14–B16 / คานรับ Ramp 1B"},
         {"mark": "BG-7", "w": 0.3, "top": 0.2, "bot": -0.2, "x1": 0, "x2": 7.7, "z1": 11.8, "z2": 11.8, "grid": "B1–B2.1 / ใต้ BD.2"},
         {"mark": "BG-6", "w": 0.3, "top": 0.2, "bot": -0.25, "x1": 18.5, "x2": 39.3, "z1": 13.14, "z2": 13.14, "grid": "B4–B8 / ใต้ BD.2"},
         {"mark": "BG-5", "w": 0.3, "top": 0.2, "bot": -0.45, "x1": 64.3, "x2": 72.9, "z1": 12.1, "z2": 12.1, "grid": "B11–B12 / ใต้ BD.2"},
@@ -6474,7 +6480,7 @@
           segments: [{ bot: 18.00, top: 122.60, w: 0.32, d: 4.72 }]
         },
         {
-          mark: 'CTB-4', x: 7.800, z: 24.725, grid: 'B2.2(2.1) / BJ (บน BTFB-1 • 0.32×4.58)',
+          mark: 'CTB-4', x: 7.800, z: 24.725, grid: 'B2.2 / BJ (บน BTFB-1 • 0.32×4.58)',
           segments: [{ bot: 18.00, top: 122.60, w: 0.32, d: 4.58 }]
         },
         {
@@ -8315,6 +8321,7 @@
           wt.active = true;
           window.__walkthroughActive = true;
           wt.hoverInit = false;
+          pointerLockBlocked = false;
           animState = null;
           wt.savedFov = camera.fov;
           camera.fov = 62;
@@ -8383,6 +8390,10 @@
           let turned = false;
           if (wt.keys.turnLeft)  { wt.yaw += 2.2 * dt; turned = true; }
           if (wt.keys.turnRight) { wt.yaw -= 2.2 * dt; turned = true; }
+
+
+          window.__wtMoveSpeedNorm = (wt.keys.forward || wt.keys.backward || wt.keys.left || wt.keys.right) ? (wt.keys.fast ? 1.5 : 1.0) : 0;
+          window.__wtVelY = wt.vy || 0;
 
           // Newtonian Vertical Physics (Gravity g = 9.81 m/s^2, Spacebar Jump, Ceiling Bump & Ramp Landing)
           let physChanged = false;
@@ -8455,7 +8466,7 @@
           if (hud && hud.contains(e.target) && e.target.closest('button, input, select, label')) return;
           e.preventDefault();
           e.stopImmediatePropagation();
-          if (!pointerLockBlocked) requestFpsLock();
+          if (!isFpsLocked()) { pointerLockBlocked = false; requestFpsLock(); }
           wt.dragging = true;
           wtPointerId = e.pointerId;
           wt.lastX = e.clientX;
@@ -8487,10 +8498,10 @@
           if (isFpsLocked()) {
             const dx = e.movementX || 0;
             const dy = e.movementY || 0;
-            // Clamp rare OS/browser raw-delta spikes on lock engage
-            if (Math.abs(dx) > 260 || Math.abs(dy) > 260) return;
-            wt.yaw -= dx * 0.0028;
-            wt.pitch = Math.max(-1.48, Math.min(1.48, wt.pitch - dy * 0.0024));
+            if (Math.abs(dx) > 600 || Math.abs(dy) > 600) return;
+            const radPerPx = (camera.fov * Math.PI / 180) / Math.max(400, window.innerHeight);
+            wt.yaw -= dx * radPerPx;
+            wt.pitch = Math.max(-1.48, Math.min(1.48, wt.pitch - dy * radPerPx));
             applyWalkthroughCamera();
             return;
           }
@@ -11309,6 +11320,10 @@
       const dirtyColumns = new Set();
       let columnsModified = false;
       let beamsModified = false;
+      const deletedBeamIds = new Set();
+      const deletedSlabIds = new Set();
+      const deletedColIds = new Set();
+      const deletedRampIds = new Set();
 
       function setSaveStatus(text, isSaved) {
         const badge = document.getElementById('save-status-badge');
@@ -11388,6 +11403,10 @@
           progressMode,
           hideUnassigned,
           showRebarDowels,
+          deletedBeamIds: Array.from(deletedBeamIds),
+          deletedSlabIds: Array.from(deletedSlabIds),
+          deletedColIds: Array.from(deletedColIds),
+          deletedRampIds: Array.from(deletedRampIds),
           dimensionLines: dimensionLines.map((d) => ({ p1: d.p1, p2: d.p2 }))
         };
       }
@@ -11571,7 +11590,7 @@
             setSaveStatus(`บันทึกแล้ว ${hh}:${mm}:${ss}`, true);
           }
         } catch (err) {
-          setSaveStatus('ใช้ส่งออก JSON เพื่อสำรอง', false);
+          setSaveStatus('โหมดพรีวิว — กดบันทึกเป็นไฟล์ HTML / JSON', false);
         }
       }
 
@@ -11802,6 +11821,10 @@
             if (Array.isArray(dl.p1) && Array.isArray(dl.p2)) addDimensionLine(dl.p1, dl.p2, true);
           });
         }
+        if (Array.isArray(state.deletedBeamIds)) { deletedBeamIds.clear(); state.deletedBeamIds.forEach((id) => deletedBeamIds.add(id)); }
+        if (Array.isArray(state.deletedSlabIds)) { deletedSlabIds.clear(); state.deletedSlabIds.forEach((id) => deletedSlabIds.add(id)); }
+        if (Array.isArray(state.deletedColIds))  { deletedColIds.clear();  state.deletedColIds.forEach((id) => deletedColIds.add(id)); }
+        if (Array.isArray(state.deletedRampIds)) { deletedRampIds.clear(); state.deletedRampIds.forEach((id) => deletedRampIds.add(id)); }
         if (isHist) {
           columnsModified = !!state.columnsModified;
           beamsModified = !!state.beamsModified;
@@ -11822,23 +11845,47 @@
 
       function loadStateFromStorage() {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return;
-          const state = JSON.parse(raw);
+          let lsState = null;
+          try {
+            const raw = localStorage.getItem(STORAGE_KEY);
+            if (raw) lsState = JSON.parse(raw);
+          } catch (_) {}
+          let embState = null;
+          try {
+            const embEl = document.getElementById('embedded-user-state');
+            if (embEl && embEl.textContent && embEl.textContent.trim() !== 'null' && embEl.textContent.trim() !== '{}') {
+              embState = JSON.parse(embEl.textContent);
+            }
+          } catch (_) {}
+          let state = null;
+          if (lsState && embState) {
+            const tLs = Date.parse(lsState.savedAt || '') || 0;
+            const tEmb = Date.parse(embState.savedAt || '') || 0;
+            state = tEmb >= tLs ? embState : lsState;
+          } else {
+            state = lsState || embState;
+          }
+          if (!state) return;
           if (state && state.pmSchemaVersion !== 5) {
-            // Migrate to verified BST1-10 P2A-P2B geometry & column heights while preserving Progress & settings
-            state.slabsModified = false;
-            state.slabs = [];
-            state.beamsModified = false;
-            state.beams = [];
-            state.rampsModified = false;
-            state.ramps = [];
-            state.columnsModified = false;
-            state.columns = [];
-            state.dirtyColumns = [];
-            state.liftCoresModified = false;
-            state.liftCores = [];
+            // Non-destructive migration: preserve ALL user edits, additions, deletions & Progress across updates
+            const delBeams = new Set(Array.isArray(state.deletedBeamIds) ? state.deletedBeamIds : []);
+            const delSlabs = new Set(Array.isArray(state.deletedSlabIds) ? state.deletedSlabIds : []);
+            const delCols  = new Set(Array.isArray(state.deletedColIds)  ? state.deletedColIds  : []);
+            const delRamps = new Set(Array.isArray(state.deletedRampIds) ? state.deletedRampIds : []);
+            if (state.beamsModified && Array.isArray(state.beams)) {
+              state.beams = state.beams.filter((b) => !delBeams.has(b.beamId));
+            }
+            if (state.slabsModified && Array.isArray(state.slabs)) {
+              state.slabs = state.slabs.filter((s) => !delSlabs.has(s.slabId));
+            }
+            if (state.columnsModified && Array.isArray(state.columns)) {
+              state.columns = state.columns.filter((c) => !delCols.has(c.colId));
+            }
+            if (state.rampsModified && Array.isArray(state.ramps)) {
+              state.ramps = state.ramps.filter((r) => !delRamps.has(r.rampId));
+            }
             state.pmSchemaVersion = 5;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
           }
           if (state && !state.overheadBeamsMigrated) {
             if (state.beamsModified && Array.isArray(state.beams)) {
@@ -11917,6 +11964,7 @@
         br.edgeMesh.geometry.dispose();
         const pIdx = pickableBeams.indexOf(br.mesh);
         if (pIdx !== -1) pickableBeams.splice(pIdx, 1);
+        deletedBeamIds.add(selectedBeamId);
         beamRecords.splice(idx, 1);
         beamsModified = true;
         selectedBeamId = null;
@@ -11974,6 +12022,8 @@
         if (parentRec) {
           parentRec.colRecords = parentRec.colRecords.filter((c) => c.colId !== cr.colId);
         }
+        deletedColIds.add(selectedColId);
+        dirtyColumns.delete(selectedColId);
         columnRecords.splice(idx, 1);
         columnsModified = true;
         selectedColId = null;
@@ -12285,6 +12335,32 @@
         }
       });
 
+      const _rawHtmlTemplate = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      const _btnExportHtml = document.getElementById('btn-export-html');
+      if (_btnExportHtml) {
+        _btnExportHtml.addEventListener('click', () => {
+          try {
+            const payload = buildStatePayload();
+            const safeJson = JSON.stringify(payload).replace(/<\//g, '<\\/');
+            const tagRe = /<script id="embedded-user-state" type="application\/json">[\s\S]*?<\/script>/i;
+            const replacement = '<script id="embedded-user-state" type="application/json">' + safeJson + '</scr' + 'ipt>';
+            const outHtml = tagRe.test(_rawHtmlTemplate)
+              ? _rawHtmlTemplate.replace(tagRe, replacement)
+              : _rawHtmlTemplate.replace('</body>', replacement + '\n</body>');
+            const blob = new Blob([outHtml], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'tower_b_foundation_3d.html';
+            a.click();
+            URL.revokeObjectURL(url);
+            setSaveStatus('บันทึกไฟล์ HTML พร้อมค่าแก้ไขแล้ว', true);
+          } catch (err) {
+            setSaveStatus('บันทึกไฟล์ HTML ไม่สำเร็จ — ใช้ส่งออก JSON แทน', false);
+          }
+        });
+      }
+
       document.getElementById('btn-export-json').addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(buildStatePayload(), null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
@@ -12324,8 +12400,15 @@
         try { localStorage.removeItem(STORAGE_KEY); } catch (err) {}
         dirtyFoundations.clear();
         dirtyColumns.clear();
+        deletedBeamIds.clear();
+        deletedSlabIds.clear();
+        deletedColIds.clear();
+        deletedRampIds.clear();
         columnsModified = false;
         beamsModified = false;
+        rampsModified = false;
+        slabsModified = false;
+        liftCoresModified = false;
         // Reset all foundations & columns to orig
         itemRecords.forEach((rec) => {
           const dxMove = rec.orig.x - rec.data.x;
@@ -13639,6 +13722,9 @@
       setConcreteStyle('revit', { silent: true });
       applyConcreteMode(true);
       loadStateFromStorage();
+      window.addEventListener('pagehide', () => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(buildStatePayload())); } catch (_) {}
+      });
       initHistoryBaseline();
 
       (function bindUndoRedoControls() {
@@ -13739,6 +13825,8 @@
       // Resize Handler
       window.addEventListener('resize', () => {
         camera.aspect = window.innerWidth / window.innerHeight;
+        fpCamera.aspect = window.innerWidth / window.innerHeight;
+        fpCamera.updateProjectionMatrix();
         camera.updateProjectionMatrix();
         renderer.setSize(window.innerWidth, window.innerHeight);
       });
@@ -14435,6 +14523,347 @@
         animateCameraTo(new THREE.Vector3(0, planRec.topEl, 0), 82, 0.55, 0.92);
       });
 
+
+
+      // Walkthrough HUD collapse toggle (keeps electric demolition hammer fully visible)
+      (function () {
+        const tBtn = document.getElementById('btn-wt-toggle-hud');
+        const tBody = document.getElementById('wt-hud-body');
+        if (tBtn && tBody) {
+          tBtn.addEventListener('click', () => {
+            const collapsed = tBody.classList.toggle('hidden');
+            tBtn.textContent = collapsed ? 'แสดงแถบ' : 'ย่อแถบ';
+          });
+        }
+      })();
+
+      // =========================================================================
+      // First-Person Character Viewmodel (Construction Worker + Electric Demolition Hammer / สกัดไฟฟ้า)
+      // Rendered in a dedicated depth-cleared overlay pass so it never clips into walls/columns.
+      // =========================================================================
+      const fpScene = new THREE.Scene();
+      const fpCamera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.05, 10);
+      fpScene.add(new THREE.HemisphereLight(0xfff7ed, 0x334155, 1.18));
+      const fpKeyLight = new THREE.DirectionalLight(0xffffff, 1.2);
+      fpKeyLight.position.set(1.6, 2.4, 2.2);
+      fpScene.add(fpKeyLight);
+      const fpRimLight = new THREE.DirectionalLight(0x93c5fd, 0.50);
+      fpRimLight.position.set(-1.8, 0.6, -1.2);
+      fpScene.add(fpRimLight);
+
+      const fpRoot = new THREE.Group();
+      fpScene.add(fpRoot);
+      const fpRig = new THREE.Group();
+      fpRoot.add(fpRig);
+
+      // Materials
+      const matBodyTeal   = new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.42, metalness: 0.18 });
+      const matBodyDark   = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.86, metalness: 0.08 });
+      const matCastAlum   = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.36, metalness: 0.72 });
+      const matSteelHead  = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.30, metalness: 0.84 });
+      const matSteelFace  = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.18, metalness: 0.92 });
+      const matTriggerRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.08 });
+      const matCordBlack  = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.80, metalness: 0.05 });
+      const matSkin       = new THREE.MeshStandardMaterial({ color: 0xd9a077, roughness: 0.72, metalness: 0.0 });
+      const matGlove      = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.82, metalness: 0.05 });
+      const matGloveDark  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.12 });
+      const matShirt      = new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.85, metalness: 0.0 });
+      const matVestOrange = new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.78, metalness: 0.05 });
+      const matReflective = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.30, metalness: 0.65, emissive: 0x475569, emissiveIntensity: 0.25 });
+
+      // Electric Demolition Hammer group (pointed forward along -Z)
+      const hammerGroup = new THREE.Group();
+      hammerGroup.position.set(0.32, -0.17, -0.50);
+      hammerGroup.rotation.set(-0.18, -0.24, 0.06);
+      hammerGroup.scale.set(0.86, 0.86, 0.86);
+      fpRig.add(hammerGroup);
+
+      // 1) Main Composite Body Housing (teal rear barrel + vents)
+      const mainBody = new THREE.Mesh(new THREE.BoxGeometry(0.118, 0.128, 0.24), matBodyTeal);
+      mainBody.position.set(0, 0.015, 0.08);
+      hammerGroup.add(mainBody);
+
+      const topCowl = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.062, 0.245, 12), matBodyTeal);
+      topCowl.rotation.x = Math.PI / 2;
+      topCowl.position.set(0, 0.042, 0.08);
+      hammerGroup.add(topCowl);
+
+      // Side safety-orange accent badge strips
+      const badgeGeo = new THREE.BoxGeometry(0.008, 0.032, 0.115);
+      const badgeL = new THREE.Mesh(badgeGeo, matVestOrange);
+      badgeL.position.set(-0.061, 0.025, 0.075);
+      hammerGroup.add(badgeL);
+      const badgeR = new THREE.Mesh(badgeGeo, matVestOrange);
+      badgeR.position.set(0.061, 0.025, 0.075);
+      hammerGroup.add(badgeR);
+
+      // 2) Vertical Motor Drum below main body
+      const motorDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.175, 14), matBodyTeal);
+      motorDrum.position.set(0, -0.105, 0.095);
+      hammerGroup.add(motorDrum);
+
+      // Motor bottom cap (matte dark rubberized)
+      const motorCap = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.050, 0.032, 14), matBodyDark);
+      motorCap.position.set(0, -0.20, 0.095);
+      hammerGroup.add(motorCap);
+
+      // Cooling vent rings on motor drum
+      for (let i = 0; i < 3; i++) {
+        const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.060, 0.011, 14), matBodyDark);
+        vent.position.set(0, -0.055 - i * 0.038, 0.095);
+        hammerGroup.add(vent);
+      }
+
+      // 3) Rear D-Handle & Trigger
+      const dTopBar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.034, 0.115), matBodyDark);
+      dTopBar.position.set(0, 0.060, 0.245);
+      hammerGroup.add(dTopBar);
+
+      const dBotBar = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.034, 0.115), matBodyDark);
+      dBotBar.position.set(0, -0.075, 0.240);
+      hammerGroup.add(dBotBar);
+
+      const dGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.026, 0.145, 10), matBodyDark);
+      dGrip.position.set(0, -0.008, 0.292);
+      dGrip.rotation.x = 0.08;
+      hammerGroup.add(dGrip);
+
+      const triggerBtn = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.052, 0.022), matTriggerRed);
+      triggerBtn.position.set(0, 0.005, 0.264);
+      triggerBtn.rotation.x = 0.12;
+      hammerGroup.add(triggerBtn);
+
+      // Power cord strain-relief boot + trailing flexible black cable
+      const cordBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.009, 0.065, 8), matBodyDark);
+      cordBoot.position.set(0, -0.115, 0.275);
+      cordBoot.rotation.x = 0.35;
+      hammerGroup.add(cordBoot);
+
+      const cordCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.0, -0.145, 0.285),
+        new THREE.Vector3(-0.025, -0.24, 0.31),
+        new THREE.Vector3(-0.055, -0.36, 0.36),
+        new THREE.Vector3(-0.08, -0.50, 0.44)
+      ]);
+      const cordMesh = new THREE.Mesh(new THREE.TubeGeometry(cordCurve, 14, 0.007, 7, false), matCordBlack);
+      hammerGroup.add(cordMesh);
+
+      // 4) Brushed Cast-Aluminum Gearbox / Barrel Housing (front half)
+      const gearBox = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.064, 0.18, 12), matCastAlum);
+      gearBox.rotation.x = Math.PI / 2;
+      gearBox.position.set(0, 0.020, -0.12);
+      hammerGroup.add(gearBox);
+
+      const gearFlange = new THREE.Mesh(new THREE.BoxGeometry(0.122, 0.122, 0.024), matCastAlum);
+      gearFlange.position.set(0, 0.020, -0.036);
+      hammerGroup.add(gearFlange);
+
+      // Corner bolts on gearbox flange
+      const boltGeo = new THREE.CylinderGeometry(0.008, 0.008, 0.030, 6);
+      for (const bx of [-0.044, 0.044]) {
+        for (const by of [-0.044, 0.044]) {
+          const bolt = new THREE.Mesh(boltGeo, matSteelHead);
+          bolt.rotation.x = Math.PI / 2;
+          bolt.position.set(bx, 0.020 + by, -0.036);
+          hammerGroup.add(bolt);
+        }
+      }
+
+      // Barrel cooling ribs
+      for (let i = 0; i < 3; i++) {
+        const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.062 - i * 0.002, 0.062 - i * 0.002, 0.012, 12), matSteelHead);
+        rib.rotation.x = Math.PI / 2;
+        rib.position.set(0, 0.020, -0.08 - i * 0.036);
+        hammerGroup.add(rib);
+      }
+
+      // 5) Clamp Collar + Side Auxiliary Handle (for left hand)
+      const clampRing = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.044, 14), matBodyDark);
+      clampRing.rotation.x = Math.PI / 2;
+      clampRing.position.set(0, 0.020, -0.195);
+      hammerGroup.add(clampRing);
+
+      const sideStem = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.095, 10), matSteelHead);
+      sideStem.rotation.z = Math.PI / 2 + 0.14;
+      sideStem.position.set(-0.082, 0.010, -0.195);
+      hammerGroup.add(sideStem);
+
+      const sideGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.022, 0.155, 12), matBodyDark);
+      sideGrip.rotation.z = Math.PI / 2 + 0.14;
+      sideGrip.position.set(-0.185, -0.005, -0.195);
+      hammerGroup.add(sideGrip);
+
+      const sideGripCap = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.024, 0.022, 12), matBodyTeal);
+      sideGripCap.rotation.z = Math.PI / 2 + 0.14;
+      sideGripCap.position.set(-0.265, -0.016, -0.195);
+      hammerGroup.add(sideGripCap);
+
+      // 6) Front Chuck / Hex Tool Holder + Rubber Dust Boot
+      const chuckBase = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 0.095, 6), matSteelHead);
+      chuckBase.rotation.x = Math.PI / 2;
+      chuckBase.position.set(0, 0.020, -0.255);
+      hammerGroup.add(chuckBase);
+
+      const chuckLockRing = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 0.026, 12), matBodyDark);
+      chuckLockRing.rotation.x = Math.PI / 2;
+      chuckLockRing.position.set(0, 0.020, -0.305);
+      hammerGroup.add(chuckLockRing);
+
+      const dustBoot = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.040, 0.055, 12), matBodyDark);
+      dustBoot.rotation.x = Math.PI / 2;
+      dustBoot.position.set(0, 0.020, -0.342);
+      hammerGroup.add(dustBoot);
+
+      // 7) Pointed Hex Steel Moil Chisel Bit (ดอกสกัดแหลม)
+      const chiselShank = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.24, 6), matSteelHead);
+      chiselShank.rotation.x = Math.PI / 2;
+      chiselShank.position.set(0, 0.020, -0.47);
+      hammerGroup.add(chiselShank);
+
+      const chiselTip = new THREE.Mesh(new THREE.ConeGeometry(0.017, 0.085, 6), matSteelFace);
+      chiselTip.rotation.x = -Math.PI / 2;
+      chiselTip.position.set(0, 0.020, -0.63);
+      hammerGroup.add(chiselTip);
+
+      // Right Hand & Forearm (gripping rear D-handle)
+      const rightHand = new THREE.Group();
+      rightHand.position.set(0.012, -0.006, 0.285);
+      hammerGroup.add(rightHand);
+
+      const rPalm = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.078, 0.068), matGlove);
+      rPalm.position.set(0.014, 0.0, 0.008);
+      rightHand.add(rPalm);
+      const rKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.074, 0.026, 0.024), matGloveDark);
+      rKnuckle.position.set(0.014, 0.024, -0.022);
+      rightHand.add(rKnuckle);
+      const rWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.044, 0.095, 10), matGloveDark);
+      rWrist.position.set(0.042, -0.032, 0.075);
+      rWrist.rotation.set(Math.PI / 2 - 0.30, 0.0, -0.42);
+      rightHand.add(rWrist);
+      const rForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.056, 0.28, 12), matSkin);
+      rForearm.position.set(0.115, -0.090, 0.21);
+      rForearm.rotation.set(Math.PI / 2 - 0.30, 0.0, -0.42);
+      rightHand.add(rForearm);
+      const rSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.072, 0.24, 12), matShirt);
+      rSleeve.position.set(0.205, -0.165, 0.38);
+      rSleeve.rotation.set(Math.PI / 2 - 0.30, 0.0, -0.42);
+      rightHand.add(rSleeve);
+      const rVestCuff = new THREE.Mesh(new THREE.CylinderGeometry(0.073, 0.078, 0.07, 12), matVestOrange);
+      rVestCuff.position.set(0.255, -0.205, 0.47);
+      rVestCuff.rotation.set(Math.PI / 2 - 0.30, 0.0, -0.42);
+      rightHand.add(rVestCuff);
+
+      // Left Hand & Forearm (gripping auxiliary side handle)
+      const leftHand = new THREE.Group();
+      leftHand.position.set(-0.195, -0.006, -0.195);
+      hammerGroup.add(leftHand);
+
+      const lPalm = new THREE.Mesh(new THREE.BoxGeometry(0.076, 0.072, 0.066), matGlove);
+      lPalm.position.set(-0.004, 0.0, 0.006);
+      leftHand.add(lPalm);
+      const lKnuckle = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.024, 0.022), matGloveDark);
+      lKnuckle.position.set(-0.004, 0.022, -0.022);
+      leftHand.add(lKnuckle);
+      const lWrist = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.043, 0.10, 10), matGloveDark);
+      lWrist.position.set(-0.048, -0.032, 0.088);
+      lWrist.rotation.set(Math.PI / 2 - 0.24, 0.0, 0.52);
+      leftHand.add(lWrist);
+      const lForearm = new THREE.Mesh(new THREE.CylinderGeometry(0.043, 0.056, 0.32, 12), matSkin);
+      lForearm.position.set(-0.145, -0.088, 0.245);
+      lForearm.rotation.set(Math.PI / 2 - 0.24, 0.0, 0.52);
+      leftHand.add(lForearm);
+      const lSleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.060, 0.072, 0.28, 12), matShirt);
+      lSleeve.position.set(-0.275, -0.160, 0.44);
+      lSleeve.rotation.set(Math.PI / 2 - 0.24, 0.0, 0.52);
+      leftHand.add(lSleeve);
+      const lVest = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.080, 0.085, 12), matVestOrange);
+      lVest.position.set(-0.345, -0.20, 0.545);
+      lVest.rotation.set(Math.PI / 2 - 0.24, 0.0, 0.52);
+      leftHand.add(lVest);
+      const lReflect = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.077, 0.022, 12), matReflective);
+      lReflect.position.set(-0.315, -0.184, 0.50);
+      lReflect.rotation.set(Math.PI / 2 - 0.24, 0.0, 0.52);
+      leftHand.add(lReflect);
+
+      // Animation state
+      let fpWalkPhase = 0;
+      let fpSwingT = -1; // -1 = idle, 0..1 = active swing
+      let fpLastNow = performance.now();
+      window.__triggerHammerSwing = function() { /* disabled */ };
+
+      // Hammer swing disabled by user request (holding only)
+
+      function updateFpViewmodel(now) {
+        const dt = Math.min(0.06, Math.max(0.001, (now - fpLastNow) / 1000));
+        fpLastNow = now;
+        const active = !!window.__walkthroughActive;
+        fpRoot.visible = active;
+        if (!active) return;
+
+        const moveAmt = window.__wtMoveSpeedNorm || 0;
+        if (moveAmt > 0.05) {
+          fpWalkPhase += dt * (moveAmt > 1.2 ? 12.2 : 8.4);
+        }
+
+        // Idle gentle breathing sway
+        const breathX = Math.sin(now * 0.0016) * 0.008;
+        const breathY = Math.cos(now * 0.0022) * 0.009;
+
+        // Walk / sprint bob
+        const bobAmp = moveAmt > 0.05 ? Math.min(1.5, moveAmt) : 0;
+        const bobX = Math.sin(fpWalkPhase) * 0.028 * bobAmp;
+        const bobY = Math.abs(Math.cos(fpWalkPhase)) * -0.026 * bobAmp;
+        const bobRotZ = Math.sin(fpWalkPhase) * 0.035 * bobAmp;
+
+        // Jump inertia
+        const vy = window.__wtVelY || 0;
+        const jumpOffset = Math.max(-0.045, Math.min(0.045, -vy * 0.008));
+
+        // Sledgehammer swing curve (wind-up -> smash -> recover)
+        let swRotX = 0, swRotY = 0, swRotZ = 0, swPosX = 0, swPosY = 0, swPosZ = 0;
+        if (false && fpSwingT >= 0) {
+          fpSwingT += dt * 2.15;
+          if (fpSwingT >= 1.0) {
+            fpSwingT = -1;
+          } else if (fpSwingT < 0.30) {
+            // Wind up overhead-right
+            const k = fpSwingT / 0.30;
+            const e = 1 - Math.pow(1 - k, 2);
+            swRotX = 0.72 * e;
+            swRotZ = -0.22 * e;
+            swPosY = 0.09 * e;
+            swPosZ = 0.06 * e;
+          } else if (fpSwingT < 0.50) {
+            // Fast heavy smash forward-down-left
+            if (!_fpHitPlayed && fpSwingT >= 0.44) {
+              _fpHitPlayed = true;
+              playHammerThud();
+            }
+            const k = (fpSwingT - 0.30) / 0.20;
+            const e = k * k;
+            swRotX = 0.72 - 1.98 * e;
+            swRotY = 0.26 * e;
+            swRotZ = -0.22 + 0.54 * e;
+            swPosX = -0.10 * e;
+            swPosY = 0.09 - 0.22 * e;
+            swPosZ = 0.06 - 0.24 * e;
+          } else {
+            // Smooth follow-through return to ready stance
+            const k = (fpSwingT - 0.50) / 0.50;
+            const e = 1 - Math.pow(1 - k, 3);
+            swRotX = -1.26 * (1 - e);
+            swRotY = 0.26 * (1 - e);
+            swRotZ = 0.32 * (1 - e);
+            swPosX = -0.10 * (1 - e);
+            swPosY = -0.13 * (1 - e);
+            swPosZ = -0.18 * (1 - e);
+          }
+        }
+
+        fpRig.position.set(breathX + bobX + swPosX, breathY + bobY + jumpOffset + swPosY, swPosZ);
+        fpRig.rotation.set(swRotX, swRotY, bobRotZ + swRotZ);
+      }
+
       // Render Loop
       function animate(now) {
         requestAnimationFrame(animate);
@@ -14460,7 +14889,14 @@
         if (typeof window.__updateWalkthroughFrame === 'function') window.__updateWalkthroughFrame(now);
         skyDome.position.copy(camera.position);
         skyDome.rotation.y += 0.00003;
+        updateFpViewmodel(now);
         renderer.render(scene, camera);
+        if (window.__walkthroughActive) {
+          renderer.autoClear = false;
+          renderer.clearDepth();
+          renderer.render(fpScene, fpCamera);
+          renderer.autoClear = true;
+        }
       }
 
       document.getElementById('kpi-caps').textContent = String(FOUNDATIONS.length);
@@ -14532,5 +14968,6 @@
 
     })();
   </script>
+  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-18T06:42:45.061Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":true,"foundations":[],"columns":[],"beams":[{"beamId":1,"mark":"BG-2","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.625,"x1":0,"x2":15.4,"z1":-3.56,"z2":-3.56,"grid":"B1–B3.1 / ขอบเหนือ"},{"beamId":2,"mark":"BG-6","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.525,"x1":38.5,"x2":56.6,"z1":-3.36,"z2":-3.36,"grid":"B8–B9.1 / ขอบเหนือ"},{"beamId":3,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.475,"x1":56.6,"x2":64.3,"z1":-3.36,"z2":-3.36,"grid":"B9.1–B11 / ขอบเหนือ"},{"beamId":4,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.575,"x1":64.3,"x2":69.775,"z1":-3.36,"z2":-3.36,"grid":"B11–B11.1 / ขอบเหนือ"},{"beamId":5,"mark":"BG-15","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.675,"x1":69.775,"x2":72.9,"z1":-3.36,"z2":-3.36,"grid":"B11.1–B12 / ขอบเหนือ"},{"beamId":6,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.575,"x1":72.9,"x2":80.6,"z1":-3.36,"z2":-3.36,"grid":"B12–B13 / ขอบเหนือ"},{"beamId":7,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.066,"bot":-0.566,"x1":80.6,"x2":103.7,"z1":-2.76,"z2":-2.76,"grid":"B13–B16 / ขอบเหนือ"},{"beamId":8,"mark":"BG-16","floor":"FL1","w":0.3,"top":0.05,"bot":-1.05,"x1":0,"x2":15.4,"z1":2.26,"z2":2.26,"grid":"B1–B3.1 / เหนือ BC"},{"beamId":9,"mark":"BG-5","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.7,"x1":18.5,"x2":23.7,"z1":2.26,"z2":2.26,"grid":"B4–B5 / เหนือ BC"},{"beamId":10,"mark":"BG-19","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":38.5,"x2":46.2,"z1":1.73,"z2":1.73,"grid":"B8–ก่อนถึง B8.3 (X=44.50 ม.) / เหนือ BC"},{"beamId":11,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.55,"x1":46.2,"x2":56.6,"z1":1.73,"z2":1.73,"grid":"X=44.50–B9.1 / เหนือ BC"},{"beamId":12,"mark":"BG-12","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.75,"x1":64.3,"x2":69.775,"z1":2.26,"z2":2.26,"grid":"B11–B11.1 / เหนือ BC"},{"beamId":13,"mark":"BG-15","floor":"FL1","w":0.3,"top":0.15,"bot":-0.45,"x1":69.775,"x2":72.9,"z1":2.26,"z2":2.26,"grid":"B11.1–B12 / เหนือ BC"},{"beamId":14,"mark":"B2","floor":"FL1","w":0.3,"top":-0.065,"bot":-1.165,"x1":72.9,"x2":80.6,"z1":2.11,"z2":2.11,"grid":"B12–B13 / คาน B2 ขอบเหนือโซน Sump 1B"},{"beamId":15,"mark":"BG-12","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.75,"x1":80.6,"x2":103.7,"z1":2.26,"z2":2.26,"grid":"B13–B16 / เหนือ Ramp"},{"beamId":16,"mark":"BG-23C","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.95,"x1":88.3,"x2":103.7,"z1":3,"z2":3,"grid":"B14–B16 / ขอบเหนือ Ramp 1B"},{"beamId":17,"mark":"BG-13","floor":"FL1","w":0.3,"top":0.2,"bot":-0.75,"x1":0,"x2":7.7,"z1":8.46,"z2":8.46,"grid":"B1–B2.1 / เหนือ BD.1"},{"beamId":18,"mark":"BG-13","floor":"FL1","w":0.3,"top":0.15,"bot":-0.8,"x1":7.7,"x2":10.4,"z1":8.46,"z2":8.46,"grid":"B2.1–B3 / เหนือ BD.1"},{"beamId":19,"mark":"BG-19","floor":"FL1","w":0.3,"top":0.05,"bot":-1.15,"x1":10.4,"x2":18.5,"z1":9.2,"z2":9.2,"grid":"B3–B4 / เหนือ MATB25"},{"beamId":20,"mark":"BG-19","floor":"FL1","w":0.3,"top":0.2,"bot":-1,"x1":10.4,"x2":18.5,"z1":11.445,"z2":11.445,"grid":"B3–B4 / แนว BD.1"},{"beamId":21,"mark":"BG-10","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.85,"x1":38.5,"x2":56.6,"z1":8.14,"z2":8.14,"grid":"B8–B9.1 / เหนือ BD.1 (Y=8.67 ม.)"},{"beamId":22,"mark":"B2","floor":"FL1","w":0.3,"top":-0.055,"bot":-1.155,"x1":72.9,"x2":80.6,"z1":6.425,"z2":6.425,"grid":"B12–B13 / คาน B2 ขอบใต้ Sump 1B"},{"beamId":23,"mark":"BG-14X","floor":"FL1","w":0.3,"top":0.15,"bot":-0.75,"x1":64.3,"x2":103.7,"z1":8.8,"z2":8.8,"grid":"B11–B16 / ขอบใต้ Ramp/BD.1"},{"beamId":24,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":0,"x2":7.7,"z1":11.8,"z2":11.8,"grid":"B1–B2.1 / ใต้ BD.2"},{"beamId":25,"mark":"BG-6","floor":"FL1","w":0.3,"top":0.2,"bot":-0.25,"x1":18.5,"x2":39.3,"z1":13.14,"z2":13.14,"grid":"B4–B8 / ใต้ BD.2"},{"beamId":26,"mark":"BG-5","floor":"FL1","w":0.3,"top":0.2,"bot":-0.45,"x1":64.3,"x2":72.9,"z1":12.1,"z2":12.1,"grid":"B11–B12 / ใต้ BD.2"},{"beamId":27,"mark":"BG-5","floor":"FL1","w":0.3,"top":0.15,"bot":-0.5,"x1":72.9,"x2":80.6,"z1":12.1,"z2":12.1,"grid":"B12–B13 / ใต้ BD.2"},{"beamId":28,"mark":"BG-5","floor":"FL1","w":0.3,"top":0.2,"bot":-0.45,"x1":80.6,"x2":103.7,"z1":12.1,"z2":12.1,"grid":"B13–B16 / ใต้ BD.2"},{"beamId":29,"mark":"BG-3","floor":"FL1","w":0.3,"top":0.2,"bot":-0.3,"x1":0,"x2":44.5,"z1":17.75,"z2":17.75,"grid":"B1–CPB-2A (44.50) / ใต้ BF"},{"beamId":30,"mark":"BG-6","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":52.4,"x2":56.91,"z1":18.2,"z2":18.2,"grid":"CPB-2A (44.50)–B9.1 / ใต้ปล่องลิฟต์ LCWB-1"},{"beamId":31,"mark":"BG-10","floor":"FL1","w":0.3,"top":0.2,"bot":-0.6,"x1":64.3,"x2":103.7,"z1":17.75,"z2":17.75,"grid":"B11–B16 / ใต้ BF"},{"beamId":32,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.55,"x1":0,"x2":7.8,"z1":24.4,"z2":24.4,"grid":"B1–B2.1 / เหนือ BJ"},{"beamId":33,"mark":"BG-12","floor":"FL1","w":0.3,"top":0.2,"bot":-0.5,"x1":7.8,"x2":15.6,"z1":24.15,"z2":24.15,"grid":"B2.1–B3.1 / เหนือ BJ"},{"beamId":34,"mark":"BG-11C","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.1,"x1":7.8,"x2":20.8,"z1":24.55,"z2":24.55,"grid":"B2.1–B4 / ขอบลดระดับ BJ"},{"beamId":35,"mark":"BG-5","floor":"FL1","w":0.3,"top":0.2,"bot":-0.45,"x1":15.6,"x2":20.8,"z1":24.15,"z2":24.15,"grid":"B3.1–B4 / เหนือ BJ"},{"beamId":36,"mark":"BG-3","floor":"FL1","w":0.3,"top":0.2,"bot":-0.3,"x1":20.8,"x2":52,"z1":23.875,"z2":23.875,"grid":"B4–B9 / เหนือ BJ"},{"beamId":37,"mark":"BG-6","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.5,"x1":52,"x2":57.04,"z1":24.55,"z2":24.55,"grid":"B9–B9.1 / เหนือ BJ"},{"beamId":38,"mark":"BG-12","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.75,"x1":64.3,"x2":72.9,"z1":24.55,"z2":24.55,"grid":"B11–B12 / เหนือ BJ"},{"beamId":39,"mark":"BG-22C","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.15,"x1":72.9,"x2":96,"z1":24.55,"z2":24.55,"grid":"B12–B15 / ขอบลดระดับ BJ"},{"beamId":40,"mark":"BG-12","floor":"FL1","w":0.3,"top":0.2,"bot":-0.5,"x1":72.9,"x2":96,"z1":24.15,"z2":24.15,"grid":"B12–B15 / เหนือ BJ"},{"beamId":41,"mark":"BG-12","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.75,"x1":96,"x2":103.7,"z1":24.55,"z2":24.55,"grid":"B15–B16 / เหนือ BJ"},{"beamId":42,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.066,"bot":-0.566,"x1":0,"x2":15.6,"z1":29.21,"z2":29.21,"grid":"B1–B3.1 / ขอบใต้"},{"beamId":43,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.066,"bot":-0.466,"x1":15.6,"x2":64.3,"z1":29.21,"z2":29.21,"grid":"B3.1–B11 / ขอบใต้"},{"beamId":44,"mark":"BG-3","floor":"FL1","w":0.3,"top":-0.066,"bot":-0.566,"x1":64.3,"x2":103.7,"z1":29.21,"z2":29.21,"grid":"B11–B16 / ขอบใต้"},{"beamId":45,"mark":"WU1","floor":"FL1","w":0.3,"top":-0.075,"bot":-1.25,"x1":0,"x2":0,"z1":-3.71,"z2":-1.25,"grid":"B1 / คานยื่นเหนือ"},{"beamId":46,"mark":"BG-19","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":0,"x2":0,"z1":1.3,"z2":9.2,"grid":"B1 / BA.1–BD.2"},{"beamId":47,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":0,"x2":0,"z1":11.8,"z2":13,"grid":"B1 / BD.2–BF"},{"beamId":48,"mark":"BG-10","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.85,"x1":0,"x2":0,"z1":17.75,"z2":24.4,"grid":"B1 / BF–BJ"},{"beamId":49,"mark":"WU1","floor":"FL1","w":0.3,"top":-0.066,"bot":-1.25,"x1":0,"x2":0,"z1":27.7,"z2":29.36,"grid":"B1 / คานยื่นใต้"},{"beamId":50,"mark":"BG-20C","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.45,"x1":7.7,"x2":7.7,"z1":-3.71,"z2":2.26,"grid":"B2.1 / คานยื่นเหนือ"},{"beamId":51,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":7.7,"x2":7.7,"z1":11.8,"z2":13,"grid":"B2.1 / BD.2–BF"},{"beamId":52,"mark":"BG-13","floor":"FL1","w":0.3,"top":0.05,"bot":-0.9,"x1":10.4,"x2":10.4,"z1":2.26,"z2":9.2,"grid":"B3 / BC–BD.2"},{"beamId":53,"mark":"BG-4C","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.725,"x1":15.4,"x2":15.4,"z1":-3.71,"z2":-1.3,"grid":"B3.1 / คานยื่นเหนือ"},{"beamId":54,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.45,"x1":18.5,"x2":18.5,"z1":9.2,"z2":12.99,"grid":"B4 / WWTB–BD.2"},{"beamId":55,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.45,"x1":23.7,"x2":23.7,"z1":9.2,"z2":12.99,"grid":"B5 / WWTB–BD.2"},{"beamId":56,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.45,"x1":28.9,"x2":28.9,"z1":9.2,"z2":12.99,"grid":"B6 / WWTB–BD.2"},{"beamId":57,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.45,"x1":34.1,"x2":34.1,"z1":9.2,"z2":12.99,"grid":"B7 / WWTB–BD.2"},{"beamId":58,"mark":"BG-7","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.45,"x1":39.3,"x2":39.3,"z1":9.2,"z2":12.99,"grid":"B8 / WWTB–BD.2"},{"beamId":59,"mark":"BG-4C","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.725,"x1":46.2,"x2":46.2,"z1":-3.51,"z2":-1.5,"grid":"B8.3 / คานยื่นเหนือ"},{"beamId":60,"mark":"BG-19","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":44.5,"x2":44.5,"z1":1.882,"z2":9.29,"grid":"ซ้ายของ B8.3 1.70 ม. (X=44.50 ม.) / BC–BD.1"},{"beamId":61,"mark":"BG-4C","floor":"FL1","w":0.3,"top":-0.075,"bot":-0.725,"x1":51.4,"x2":51.4,"z1":-3.51,"z2":-1.5,"grid":"B8.5 / คานยื่นเหนือ"},{"beamId":62,"mark":"BG-21X","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":56.6,"x2":56.6,"z1":1.882,"z2":9.2,"grid":"B9.1 / ขอบซ้ายถนน SG-11"},{"beamId":63,"mark":"BG-21","floor":"FL1","w":0.3,"top":-0.05,"bot":-1,"x1":56.76,"x2":56.76,"z1":17.16,"z2":24.4,"grid":"B9.1 / ขอบซ้ายถนน SG-11"},{"beamId":64,"mark":"BG-21X","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":64.3,"x2":64.3,"z1":2.26,"z2":9.2,"grid":"B11 / ขอบขวาถนน SG-11"},{"beamId":65,"mark":"BG-21","floor":"FL1","w":0.3,"top":-0.05,"bot":-1,"x1":64.3,"x2":64.3,"z1":17.75,"z2":24.4,"grid":"B11 / ขอบขวาถนน SG-11"},{"beamId":66,"mark":"B2","floor":"FL1","w":0.3,"top":-0.065,"bot":-1.165,"x1":76.55,"x2":76.55,"z1":2.11,"z2":6.425,"grid":"ขวา B12 3.65 ม. / คาน B2 ขอบซ้าย Sump 1B"},{"beamId":67,"mark":"B1","floor":"FL1","w":0.3,"top":-0.065,"bot":-1.165,"x1":80.6,"x2":80.6,"z1":2.11,"z2":8.8,"grid":"B13 / คาน B1 ขอบขวา Sump 1B"},{"beamId":68,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":72.9,"x2":72.9,"z1":11.8,"z2":14.1,"grid":"B12 / BD.2–BF"},{"beamId":69,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":80.6,"x2":80.6,"z1":11.8,"z2":14.1,"grid":"B13 / BD.2–BF"},{"beamId":70,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":88.3,"x2":88.3,"z1":11.8,"z2":14.1,"grid":"B14 / BD.2–BF"},{"beamId":71,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":96,"x2":96,"z1":11.8,"z2":14.1,"grid":"B15 / BD.2–BF"},{"beamId":72,"mark":"BG-19","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.25,"x1":103.7,"x2":103.7,"z1":2.26,"z2":8.8,"grid":"B16 / ขอบตะวันออก BC"},{"beamId":73,"mark":"BG-6X","floor":"FL1","w":0.3,"top":0.2,"bot":-0.5,"x1":103.7,"x2":103.7,"z1":12.1,"z2":14.1,"grid":"B16 / BD.2–BF"},{"beamId":74,"mark":"BG-16","floor":"FL1","w":0.3,"top":-0.05,"bot":-1.15,"x1":103.7,"x2":103.7,"z1":17.75,"z2":24.4,"grid":"B16 / BF–BJ"},{"beamId":75,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":51.72,"x2":51.72,"z1":10,"z2":13,"grid":"คานเพิ่มใหม่ (B8.5 / BD.2)"},{"beamId":76,"mark":"BG-NEW-79","floor":"FL1","w":0.3,"top":0.2,"bot":-0.4,"x1":56.76,"x2":56.76,"z1":12.01,"z2":15.35,"grid":"คานเพิ่มใหม่ (B9.1 / BF)"},{"beamId":77,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.4,"x1":55.1,"x2":56.61,"z1":13.15,"z2":13.15,"grid":"คานเพิ่มใหม่ (B9.1 / BD.2)"},{"beamId":78,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.4,"x1":55.1,"x2":56.61,"z1":15.5,"z2":15.5,"grid":"คานคัดลอก (B9.1 / BF)"},{"beamId":79,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":47.25,"x2":49.5,"z1":13.15,"z2":13.15,"grid":"คานเพิ่มใหม่ (B8.5 / BD.2)"},{"beamId":80,"mark":"BG-7","floor":"FL1","w":0.3,"top":0.2,"bot":-0.2,"x1":47.25,"x2":49.5,"z1":18.2,"z2":18.2,"grid":"คานคัดลอก (B8.3 / BF)"},{"beamId":81,"mark":"BG-NEW-83","floor":"FL1","w":0.3,"top":-0.05,"bot":-0.55,"x1":52,"x2":52,"z1":18.35,"z2":24.44,"grid":"คานเพิ่มใหม่ (B8.5 / BF)"},{"beamId":82,"mark":"BPFA-1","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":-7,"x2":57.225,"z1":29.388,"z2":29.388,"grid":"ชั้น PM / ขอบใต้ GL.BJ (A13–B9.2)"},{"beamId":83,"mark":"BPFA-1","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":57.225,"x2":64.375,"z1":29.388,"z2":29.388,"grid":"ชั้น PM / ขอบใต้ GL.BJ (B9.2–B11)"},{"beamId":84,"mark":"BPFA-1","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":64.375,"x2":112.025,"z1":29.388,"z2":29.388,"grid":"ชั้น PM / ขอบใต้ GL.BJ (B11–C1)"},{"beamId":85,"mark":"BPFA-1","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":64.3,"x2":88.3,"z1":-2.125,"z2":-2.125,"grid":"ชั้น PM / ขอบเหนือ (B11–B14)"},{"beamId":86,"mark":"PM-PARAPET","floor":"PM","w":0.125,"top":5.935,"bot":4.93,"x1":0,"x2":64.3,"z1":-2.06,"z2":-2.06,"grid":"ชั้น PM / กำแพงกันตกขอบเหนือ (B1–B11)"},{"beamId":87,"mark":"PM-PARAPET","floor":"PM","w":0.125,"top":5.935,"bot":4.93,"x1":84.315,"x2":112.025,"z1":-2.06,"z2":-2.06,"grid":"ชั้น PM / กำแพงกันตกขอบเหนือ (B13.5–C1)"},{"beamId":88,"mark":"BB.1","floor":"PM","w":2,"top":4.93,"bot":4.58,"x1":46.2,"x2":46.2,"z1":-2.125,"z2":10.55,"grid":"ชั้น PM / แถบลดท้องพื้น B8.3"},{"beamId":89,"mark":"BB.1","floor":"PM","w":2,"top":4.93,"bot":4.58,"x1":51.4,"x2":51.4,"z1":-2.125,"z2":10.55,"grid":"ชั้น PM / แถบลดท้องพื้น B8.5"},{"beamId":90,"mark":"BB.1","floor":"PM","w":2,"top":4.93,"bot":4.58,"x1":56.6,"x2":56.6,"z1":-2.125,"z2":10.55,"grid":"ชั้น PM / แถบลดท้องพื้น B9.1"},{"beamId":91,"mark":"BB.2","floor":"PM","w":1.8,"top":4.93,"bot":4.53,"x1":56.6,"x2":64.3,"z1":7.39,"z2":7.39,"grid":"ชั้น PM / แถบลดท้องพื้นหัว Ramp 2B (กว้าง 1.80 ม.)"},{"beamId":92,"mark":"BB.3","floor":"PM","w":2,"top":4.93,"bot":4.43,"x1":85.313,"x2":85.313,"z1":-2.125,"z2":13.375,"grid":"ชั้น PM / แถบลดท้องพื้นขอบตะวันออก B13.5"},{"beamId":93,"mark":"BRM-5","floor":"PM","w":0.25,"top":4.95,"bot":3.65,"x1":64.3,"x2":100.3,"z1":2.135,"z2":2.135,"grid":"ชั้น PM / คานเอียงขอบเหนือ Ramp 1B","top2":-0.05,"bot2":-1.35},{"beamId":94,"mark":"BRM-5","floor":"PM","w":0.25,"top":4.95,"bot":3.65,"x1":64.3,"x2":100.3,"z1":8.415,"z2":8.415,"grid":"ชั้น PM / คานเอียงขอบใต้ Ramp 1B","top2":-0.05,"bot2":-1.35},{"beamId":95,"mark":"BRM-9","floor":"PM","w":0.3,"top":4.93,"bot":3.93,"x1":64.3,"x2":64.3,"z1":2.26,"z2":8.29,"grid":"ชั้น PM / คานขวางหัว Ramp 1B (B11)"},{"beamId":97,"mark":"BRM-9","floor":"PM","w":0.3,"top":3.73,"bot":2.73,"x1":72.9,"x2":72.9,"z1":2.26,"z2":8.29,"grid":"ชั้น PM / คานขวาง Expansion Joint Ramp 1B (B12)"},{"beamId":98,"mark":"BRM-6C","floor":"PM","w":0.3,"top":2.66,"bot":1.31,"x1":80.6,"x2":80.6,"z1":2.26,"z2":8.29,"grid":"ชั้น PM / คานขวางรับ Ramp 1B (B13)"},{"beamId":99,"mark":"BRM-2C","floor":"PM","w":0.25,"top":4.96,"bot":3.66,"x1":0,"x2":0,"z1":8.29,"z2":13.375,"grid":"ชั้น PM / คานขอบตะวันตก (B1)"},{"beamId":100,"mark":"PM-CURB-W","floor":"PM","w":0.1,"top":5.25,"bot":4.96,"x1":-7,"x2":0,"z1":8.34,"z2":8.34,"grid":"ชั้น PM / ผนังกันตกขอบใต้ (A13–B1)"},{"beamId":101,"mark":"BRM-2C","floor":"PM","w":0.25,"top":4.96,"bot":3.66,"x1":88.3,"x2":88.3,"z1":8.275,"z2":13.375,"grid":"ชั้น PM / คานขอบช่องเปิด VOID (B14)"},{"beamId":102,"mark":"BRM-2C","floor":"PM","w":0.25,"top":4.96,"bot":3.66,"x1":96,"x2":96,"z1":8.275,"z2":13.375,"grid":"ชั้น PM / คานขอบช่องเปิด VOID (B15)"},{"beamId":103,"mark":"PM-PARAPET-VOID","floor":"PM","w":0.1,"top":5.96,"bot":4.96,"x1":88.3,"x2":96,"z1":8.325,"z2":8.325,"grid":"ชั้น PM / ราวกันตกขอบช่องเปิด VOID (B14–B15)"},{"beamId":104,"mark":"BRM-7","floor":"PM","w":0.2,"top":4.95,"bot":4.45,"x1":10.4,"x2":18.5,"z1":18.35,"z2":18.35,"grid":"ชั้น PM / คานรอบโถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":105,"mark":"BRM-7","floor":"PM","w":0.2,"top":6.3,"bot":5.8,"x1":44.34,"x2":56.91,"z1":18.75,"z2":18.75,"grid":"ชั้น PM / คานรอบโถงลิฟต์ LCWB-1 ชั้นลอย (+6.30)"},{"beamId":106,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":-7,"x2":-7,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (A13)"},{"beamId":107,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":0,"x2":0,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B1)"},{"beamId":108,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":7.8,"x2":7.8,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B2.2)"},{"beamId":109,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":15.6,"x2":15.6,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B3.2)"},{"beamId":110,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":20.8,"x2":20.8,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B4.1)"},{"beamId":111,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":26,"x2":26,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B5.1)"},{"beamId":112,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":31.2,"x2":31.2,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B6.2)"},{"beamId":113,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":36.4,"x2":36.4,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B7.1)"},{"beamId":114,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":41.6,"x2":41.6,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B8.1)"},{"beamId":115,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":46.8,"x2":46.8,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B8.4)"},{"beamId":116,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":52,"x2":52,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B9)"},{"beamId":117,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":57.225,"x2":57.225,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B9.2)"},{"beamId":118,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":64.375,"x2":64.375,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B11)"},{"beamId":119,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":72.9,"x2":72.9,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B12)"},{"beamId":120,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":80.6,"x2":80.6,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B13)"},{"beamId":121,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":88.3,"x2":88.3,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B14)"},{"beamId":122,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":96,"x2":96,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B15)"},{"beamId":123,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.9,"bot":4.2,"x1":103.7,"x2":103.7,"z1":25.9,"z2":29.388,"grid":"ชั้น PM / คานยื่น GL.BJ (B16)"},{"beamId":124,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.93,"bot":4.23,"x1":62.9,"x2":62.9,"z1":-2.125,"z2":0,"grid":"ชั้น PM / คานยื่นขอบเหนือ (B10)"},{"beamId":125,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.95,"bot":4.25,"x1":72.9,"x2":72.9,"z1":-2.125,"z2":0,"grid":"ชั้น PM / คานยื่นขอบเหนือ (B12)"},{"beamId":126,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.93,"bot":4.23,"x1":80.6,"x2":80.6,"z1":-2.125,"z2":0,"grid":"ชั้น PM / คานยื่นขอบเหนือ (B13)"},{"beamId":127,"mark":"BPFA-2C","floor":"PM","w":0.25,"top":4.93,"bot":4.23,"x1":88.3,"x2":88.3,"z1":-2.125,"z2":0,"grid":"ชั้น PM / คานยื่นขอบเหนือ (B14)"},{"beamId":128,"mark":"WR-1 (P2B)","floor":"P2B","w":0.125,"top":8.635,"bot":7.63,"x1":-7,"x2":112.025,"z1":-2.8,"z2":-2.8,"grid":"ชั้น P2B / ผนังกันตกขอบเหนือ (A13–C1)"},{"beamId":129,"mark":"WR-1 (P2A)","floor":"P2A","w":0.125,"top":7.285,"bot":6.28,"x1":-7,"x2":112.025,"z1":29.45,"z2":29.45,"grid":"ชั้น P2A / ผนังกันตกขอบใต้ (A13–C1)"},{"beamId":130,"mark":"WR-1X (P2B)","floor":"P2B","w":0.1,"top":7.95,"bot":7.65,"x1":0,"x2":10.4,"z1":13.325,"z2":13.325,"grid":"ชั้น P2B / ราวกันตกขอบใต้ (B1–B3)"},{"beamId":131,"mark":"WR-1X (P2B)","floor":"P2B","w":0.1,"top":7.95,"bot":7.65,"x1":18.5,"x2":44.5,"z1":13.325,"z2":13.325,"grid":"ชั้น P2B / ราวกันตกขอบใต้ (B4–B8.3)"},{"beamId":132,"mark":"WR-1X (P2B)","floor":"P2B","w":0.1,"top":7.95,"bot":7.65,"x1":64.3,"x2":88.3,"z1":13.325,"z2":13.325,"grid":"ชั้น P2B / ราวกันตกขอบใต้ (B11–B14)"},{"beamId":133,"mark":"WR-1X (P2B)","floor":"P2B","w":0.1,"top":7.95,"bot":7.65,"x1":96,"x2":112.025,"z1":13.325,"z2":13.325,"grid":"ชั้น P2B / ราวกันตกขอบใต้ (B15–C1)"},{"beamId":134,"mark":"WR-1X (P2A)","floor":"P2A","w":0.1,"top":6.6,"bot":6.3,"x1":0,"x2":10.4,"z1":13.34,"z2":13.34,"grid":"ชั้น P2A / ราวกันตกขอบเหนือ (B1–B3)"},{"beamId":135,"mark":"WR-1X (P2A)","floor":"P2A","w":0.1,"top":6.6,"bot":6.3,"x1":18.5,"x2":44.34,"z1":13.34,"z2":13.34,"grid":"ชั้น P2A / ราวกันตกขอบเหนือ (B4–B8.3)"},{"beamId":136,"mark":"WR-1X (P2A)","floor":"P2A","w":0.1,"top":6.6,"bot":6.3,"x1":64.3,"x2":88.3,"z1":13.34,"z2":13.34,"grid":"ชั้น P2A / ราวกันตกขอบเหนือ (B11–B14)"},{"beamId":137,"mark":"WR-1X (P2A)","floor":"P2A","w":0.1,"top":6.6,"bot":6.3,"x1":96,"x2":112.025,"z1":13.34,"z2":13.34,"grid":"ชั้น P2A / ราวกันตกขอบเหนือ (B15–C1)"},{"beamId":138,"mark":"BB.1 (P2B)","floor":"P2B","w":2,"top":7.63,"bot":7.28,"x1":46.2,"x2":46.2,"z1":-2.863,"z2":10.55,"grid":"ชั้น P2B / แถบลดท้องพื้น B8.3"},{"beamId":139,"mark":"BB.1 (P2B)","floor":"P2B","w":2,"top":7.63,"bot":7.28,"x1":51.4,"x2":51.4,"z1":-2.863,"z2":10.55,"grid":"ชั้น P2B / แถบลดท้องพื้น B8.5"},{"beamId":140,"mark":"BB.3 (P2A)","floor":"P2A","w":1.8,"top":6.28,"bot":5.78,"x1":71.9,"x2":71.9,"z1":13.29,"z2":29.513,"grid":"ชั้น P2A / แถบลดท้องพื้น Expansion Joint B12"},{"beamId":141,"mark":"BB.1 (P2A)","floor":"P2A","w":2,"top":6.28,"bot":5.93,"x1":110.5,"x2":110.5,"z1":13.29,"z2":29.513,"grid":"ชั้น P2A / แถบลดท้องพื้นขอบตะวันออก C1"},{"beamId":142,"mark":"BRM-1/2C (Ramp 2A)","floor":"P2","w":0.25,"top":8.65,"bot":7.35,"x1":-7,"x2":-7,"z1":8.275,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบซ้าย Ramp 2A (A13)","top2":7.3,"bot2":6},{"beamId":143,"mark":"BRM-1/2C (Ramp 2A)","floor":"P2","w":0.25,"top":8.65,"bot":7.35,"x1":0,"x2":0,"z1":8.275,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบขวา Ramp 2A (B1)","top2":7.3,"bot2":6},{"beamId":144,"mark":"BRM-1/2C (Ramp 2B)","floor":"P2","w":0.25,"top":5.95,"bot":4.65,"x1":56.6,"x2":56.6,"z1":8.29,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบซ้าย Ramp 2B (B9.1)","top2":7.3,"bot2":6},{"beamId":145,"mark":"BRM-1/2C (Ramp 2B)","floor":"P2","w":0.25,"top":5.95,"bot":4.65,"x1":64.3,"x2":64.3,"z1":8.29,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบขวา Ramp 2B (B11)","top2":7.3,"bot2":6},{"beamId":146,"mark":"BRM-1/2C (Ramp 3B)","floor":"P2","w":0.25,"top":8.65,"bot":7.35,"x1":88.3,"x2":88.3,"z1":8.275,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบซ้าย Ramp 3B (B14)","top2":7.3,"bot2":6},{"beamId":147,"mark":"BRM-1/2C (Ramp 3B)","floor":"P2","w":0.25,"top":8.65,"bot":7.35,"x1":96,"x2":96,"z1":8.275,"z2":18.375,"grid":"ชั้น P2 / คานหงาย (Upturn) กันตกขอบขวา Ramp 3B (B15)","top2":7.3,"bot2":6},{"beamId":148,"mark":"BRM-7 (P2B)","floor":"P2B","w":0.2,"top":7.65,"bot":7.15,"x1":10.4,"x2":18.5,"z1":13,"z2":13,"grid":"ชั้น P2B / คานเหนือโถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":149,"mark":"BRM-7 (P2B)","floor":"P2B","w":0.2,"top":7.65,"bot":7.15,"x1":16.3,"x2":18.5,"z1":18.35,"z2":18.35,"grid":"ชั้น P2B / คานใต้โถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":150,"mark":"BRM-7 (P2A)","floor":"P2A","w":0.2,"top":6.3,"bot":5.8,"x1":10.4,"x2":16.3,"z1":18.35,"z2":18.35,"grid":"ชั้น P2A / คานขอบใต้บันได ST-1B (B3–B4)"},{"beamId":151,"mark":"B1","floor":"FL1","w":0.3,"top":-0.065,"bot":-1.165,"x1":72.9,"x2":72.9,"z1":2.11,"z2":8.8,"grid":"B12 / คาน B1 ขอบซ้ายโซน Sump 1B (BST8-05)"},{"beamId":152,"mark":"B3","floor":"FL1","w":0.3,"top":-0.061,"bot":-1.161,"x1":76.55,"x2":80.6,"z1":3.925,"z2":3.925,"grid":"Sump 1B / คาน B3 ขอบเหนือบ่อ (BST8-05)"},{"beamId":153,"mark":"B3","floor":"FL1","w":0.3,"top":-0.061,"bot":-1.161,"x1":78.55,"x2":78.55,"z1":3.925,"z2":6.425,"grid":"Sump 1B / คาน B3 กั้นกลางห้องปั๊ม-ห้องวาล์ว (BST8-05)"},{"beamId":154,"mark":"BX-1","floor":"PM","w":1,"top":4.95,"bot":4.45,"x1":64.3,"x2":69.775,"z1":-0.025,"z2":-0.025,"grid":"Overhead PM (BST1-07 R1) / แนว BA.1 (B11–B11.1)"},{"beamId":155,"mark":"BX-1","floor":"PM","w":1,"top":4.95,"bot":4.45,"x1":72.9,"x2":80.6,"z1":-0.025,"z2":-0.025,"grid":"Overhead PM (BST1-07 R1) / แนว BA.1 (B12–B13)"},{"beamId":156,"mark":"BX-1","floor":"PM","w":1,"top":4.95,"bot":4.45,"x1":64.3,"x2":72.9,"z1":10.525,"z2":10.525,"grid":"Overhead PM (BST1-07) / แนว BD.2 (B11–B12)"},{"beamId":157,"mark":"BX-1","floor":"PM","w":1,"top":4.95,"bot":4.45,"x1":72.9,"x2":80.6,"z1":10.525,"z2":10.525,"grid":"Overhead PM (BST1-07) / แนว BD.2 (B12–B13)"},{"beamId":158,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":0,"x2":5.2,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B1–B2)"},{"beamId":159,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":5.2,"x2":10.4,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B2–B3)"},{"beamId":160,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":18.5,"x2":23.7,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B4–B5)"},{"beamId":161,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":23.7,"x2":28.9,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B5–B6)"},{"beamId":162,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":28.9,"x2":34.1,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B6–B7)"},{"beamId":163,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":34.1,"x2":39.3,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B7–B8)"},{"beamId":164,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":39.3,"x2":44.5,"z1":15.325,"z2":15.325,"grid":"Overhead PM (BST1-07) / แนว BF (B8–B8.2)"},{"beamId":165,"mark":"BX-2","floor":"PM","w":1.4,"top":5.8,"bot":5.3,"x1":64.3,"x2":72.9,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B11–B12)"},{"beamId":166,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":72.9,"x2":80.6,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B12–B13)"},{"beamId":167,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":80.6,"x2":88.3,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B13–B14)"},{"beamId":168,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":88.3,"x2":96,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B14–B15)"},{"beamId":169,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":96,"x2":103.7,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B15–B16)"},{"beamId":170,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":103.7,"x2":112.025,"z1":16.075,"z2":16.075,"grid":"Overhead PM (BST1-07) / แนว BF (B16–C1)"},{"beamId":171,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":-7,"x2":0,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (A13–B1)"},{"beamId":172,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":0,"x2":7.8,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B1–B2.2)"},{"beamId":173,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":7.8,"x2":15.6,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B2.2–B3.2)"},{"beamId":174,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":15.6,"x2":20.8,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B3.2–B4.1)"},{"beamId":175,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":20.8,"x2":26,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B4.1–B5.1)"},{"beamId":176,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":26,"x2":31.2,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B5.1–B6.2)"},{"beamId":177,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":31.2,"x2":36.4,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B6.2–B7.1)"},{"beamId":178,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":36.4,"x2":41.6,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B7.1–B8.1)"},{"beamId":179,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":41.6,"x2":46.8,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B8.1–B8.4)"},{"beamId":180,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":46.8,"x2":52,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B8.4–B8.6)"},{"beamId":181,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":52,"x2":57.2,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07) / แนว BJ (B8.6–B9.2)"},{"beamId":182,"mark":"BX-3","floor":"PM","w":1,"top":4.95,"bot":4.45,"x1":57.2,"x2":64.3,"z1":25.88,"z2":25.88,"grid":"Overhead PM (BST1-07 R1 ลดระดับ +4.95) / แนว BJ (B9.2–B11)"},{"beamId":183,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":64.3,"x2":72.9,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B11–B12)"},{"beamId":184,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":72.9,"x2":80.6,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B12–B13)"},{"beamId":185,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":80.6,"x2":88.3,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B13–B14)"},{"beamId":186,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":88.3,"x2":96,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B14–B15)"},{"beamId":187,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":96,"x2":103.7,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B15–B16)"},{"beamId":188,"mark":"BX-3","floor":"PM","w":1,"top":5.8,"bot":5.3,"x1":103.7,"x2":112.025,"z1":26.625,"z2":26.625,"grid":"Overhead PM (BST1-07) / แนว BJ (B16–C1)"},{"beamId":189,"mark":"WR-1 (P3B)","floor":"P3B","w":0.125,"top":11.335,"bot":10.33,"x1":-7,"x2":104.6,"z1":-2.8,"z2":-2.8,"grid":"ชั้น P3B / ผนังกันตกขอบเหนือ (A13–B16+)"},{"beamId":190,"mark":"WR-1 (P3A)","floor":"P3A","w":0.125,"top":9.985,"bot":8.98,"x1":-7,"x2":104.6,"z1":29.45,"z2":29.45,"grid":"ชั้น P3A / ผนังกันตกขอบใต้ (A13–B16+)"},{"beamId":191,"mark":"WR-1X (P3B)","floor":"P3B","w":0.1,"top":10.65,"bot":10.35,"x1":0,"x2":10.4,"z1":13.325,"z2":13.325,"grid":"ชั้น P3B / ราวกันตกขอบใต้ (B1–B3)"},{"beamId":192,"mark":"WR-1X (P3B)","floor":"P3B","w":0.1,"top":10.65,"bot":10.35,"x1":18.5,"x2":44.5,"z1":13.325,"z2":13.325,"grid":"ชั้น P3B / ราวกันตกขอบใต้ (B4–B8.3)"},{"beamId":193,"mark":"WR-1X (P3B)","floor":"P3B","w":0.1,"top":10.65,"bot":10.35,"x1":64.3,"x2":88.3,"z1":13.325,"z2":13.325,"grid":"ชั้น P3B / ราวกันตกขอบใต้ (B11–B14)"},{"beamId":194,"mark":"WR-1X (P3B)","floor":"P3B","w":0.1,"top":10.65,"bot":10.35,"x1":96,"x2":104.6,"z1":13.325,"z2":13.325,"grid":"ชั้น P3B / ราวกันตกขอบใต้ (B15–B16+)"},{"beamId":195,"mark":"WR-1X (P3A)","floor":"P3A","w":0.1,"top":9.3,"bot":9,"x1":0,"x2":10.4,"z1":13.34,"z2":13.34,"grid":"ชั้น P3A / ราวกันตกขอบเหนือ (B1–B3)"},{"beamId":196,"mark":"WR-1X (P3A)","floor":"P3A","w":0.1,"top":9.3,"bot":9,"x1":18.5,"x2":44.34,"z1":13.34,"z2":13.34,"grid":"ชั้น P3A / ราวกันตกขอบเหนือ (B4–B8.3)"},{"beamId":197,"mark":"WR-1X (P3A)","floor":"P3A","w":0.1,"top":9.3,"bot":9,"x1":64.3,"x2":88.3,"z1":13.34,"z2":13.34,"grid":"ชั้น P3A / ราวกันตกขอบเหนือ (B11–B14)"},{"beamId":198,"mark":"WR-1X (P3A)","floor":"P3A","w":0.1,"top":9.3,"bot":9,"x1":96,"x2":104.6,"z1":13.34,"z2":13.34,"grid":"ชั้น P3A / ราวกันตกขอบเหนือ (B15–B16+)"},{"beamId":199,"mark":"BB.1 (P3B)","floor":"P3B","w":2,"top":10.33,"bot":9.98,"x1":46.2,"x2":46.2,"z1":-2.863,"z2":10.55,"grid":"ชั้น P3B / แถบลดท้องพื้นหนา 0.35 ม. (B8.3)"},{"beamId":200,"mark":"BB.1 (P3B)","floor":"P3B","w":2,"top":10.33,"bot":9.98,"x1":51.4,"x2":51.4,"z1":-2.863,"z2":10.55,"grid":"ชั้น P3B / แถบลดท้องพื้นหนา 0.35 ม. (B8.5)"},{"beamId":201,"mark":"BB.3 (P3B)","floor":"P3B","w":1.8,"top":10.33,"bot":9.83,"x1":71.9,"x2":71.9,"z1":-2.863,"z2":13.29,"grid":"ชั้น P3B / แถบลดท้องพื้นหนา 0.50 ม. Expansion Joint B12"},{"beamId":202,"mark":"BB.3 (P3A)","floor":"P3A","w":1.8,"top":8.98,"bot":8.48,"x1":71.9,"x2":71.9,"z1":13.29,"z2":29.513,"grid":"ชั้น P3A / แถบลดท้องพื้นหนา 0.50 ม. Expansion Joint B12"},{"beamId":203,"mark":"BRM-1/2C (P3 ตะวันตก)","floor":"P3","w":0.25,"top":11.35,"bot":10.05,"x1":-7,"x2":-7,"z1":8.275,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบซ้าย Ramp ตะวันตก (A13)","top2":10,"bot2":8.7},{"beamId":204,"mark":"BRM-1/2C (P3 ตะวันตก)","floor":"P3","w":0.25,"top":11.35,"bot":10.05,"x1":0,"x2":0,"z1":8.275,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบขวา Ramp ตะวันตก (B1)","top2":10,"bot2":8.7},{"beamId":205,"mark":"BRM-1/2C (P3 ช่วงกลาง)","floor":"P3","w":0.25,"top":8.65,"bot":7.35,"x1":56.6,"x2":56.6,"z1":8.29,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบซ้าย Ramp กลาง (B9.1)","top2":10,"bot2":8.7},{"beamId":206,"mark":"BRM-1/2C (P3 ช่วงกลาง)","floor":"P3","w":0.25,"top":8.65,"bot":7.35,"x1":64.3,"x2":64.3,"z1":8.29,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบขวา Ramp กลาง (B11)","top2":10,"bot2":8.7},{"beamId":207,"mark":"BRM-1/2C (P3 ตะวันออก)","floor":"P3","w":0.25,"top":11.35,"bot":10.05,"x1":88.3,"x2":88.3,"z1":8.275,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบซ้าย Ramp ตะวันออก (B14)","top2":10,"bot2":8.7},{"beamId":208,"mark":"BRM-1/2C (P3 ตะวันออก)","floor":"P3","w":0.25,"top":11.35,"bot":10.05,"x1":96,"x2":96,"z1":8.275,"z2":18.375,"grid":"ชั้น P3 / คานหงายขอบขวา Ramp ตะวันออก (B15)","top2":10,"bot2":8.7},{"beamId":209,"mark":"BRM-7 (P3B)","floor":"P3B","w":0.2,"top":10.35,"bot":9.85,"x1":10.4,"x2":18.5,"z1":13,"z2":13,"grid":"ชั้น P3B / คานเหนือโถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":210,"mark":"BRM-7 (P3B)","floor":"P3B","w":0.2,"top":10.35,"bot":9.85,"x1":16.3,"x2":18.5,"z1":18.35,"z2":18.35,"grid":"ชั้น P3B / คานใต้โถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":211,"mark":"BRM-7 (P3A)","floor":"P3A","w":0.2,"top":9,"bot":8.5,"x1":10.4,"x2":16.3,"z1":18.35,"z2":18.35,"grid":"ชั้น P3A / คานขอบใต้บันได ST-1B (B3–B4)"},{"beamId":212,"mark":"LB-375 (P3A)","floor":"P3A","w":0.375,"top":9,"bot":8.4,"x1":44.5,"x2":49.5,"z1":18.35,"z2":18.35,"grid":"ชั้น P3A / คานขอบใต้โถงลิฟต์ LCWB-1 (B8.3–B9)"},{"beamId":213,"mark":"BRM-7 (P3B)","floor":"P3B","w":0.25,"top":10.35,"bot":9.85,"x1":56.6,"x2":64.3,"z1":8.29,"z2":8.29,"grid":"ชั้น P3B / คานขอบช่องทางลาด Ramp กลาง (B9.1–B11)"},{"beamId":214,"mark":"WR-1 (P3D)","floor":"P3D","w":0.125,"top":14.035,"bot":13.03,"x1":-7,"x2":96,"z1":-2.8,"z2":-2.8,"grid":"ชั้น P3D / ผนังกันตกขอบเหนือ (A13–B15)"},{"beamId":215,"mark":"WR-1 (P3C)","floor":"P3C","w":0.125,"top":12.685,"bot":11.68,"x1":-7,"x2":96,"z1":29.45,"z2":29.45,"grid":"ชั้น P3C / ผนังกันตกขอบใต้ (A13–B15)"},{"beamId":216,"mark":"WR-1X (P3D)","floor":"P3D","w":0.1,"top":13.35,"bot":13.05,"x1":0,"x2":10.4,"z1":13.325,"z2":13.325,"grid":"ชั้น P3D / ราวกันตกขอบใต้ (B1–B3)"},{"beamId":217,"mark":"WR-1X (P3D)","floor":"P3D","w":0.1,"top":13.35,"bot":13.05,"x1":18.5,"x2":44.5,"z1":13.325,"z2":13.325,"grid":"ชั้น P3D / ราวกันตกขอบใต้ (B4–B8.3)"},{"beamId":218,"mark":"WR-1X (P3D)","floor":"P3D","w":0.1,"top":13.35,"bot":13.05,"x1":64.3,"x2":88.3,"z1":13.325,"z2":13.325,"grid":"ชั้น P3D / ราวกันตกขอบใต้ (B11–B14)"},{"beamId":219,"mark":"WR-1X (P3C)","floor":"P3C","w":0.1,"top":12,"bot":11.7,"x1":0,"x2":10.4,"z1":13.34,"z2":13.34,"grid":"ชั้น P3C / ราวกันตกขอบเหนือ (B1–B3)"},{"beamId":220,"mark":"WR-1X (P3C)","floor":"P3C","w":0.1,"top":12,"bot":11.7,"x1":18.5,"x2":44.34,"z1":13.34,"z2":13.34,"grid":"ชั้น P3C / ราวกันตกขอบเหนือ (B4–B8.3)"},{"beamId":221,"mark":"WR-1X (P3C)","floor":"P3C","w":0.1,"top":12,"bot":11.7,"x1":64.3,"x2":88.3,"z1":13.34,"z2":13.34,"grid":"ชั้น P3C / ราวกันตกขอบเหนือ (B11–B14)"},{"beamId":222,"mark":"BB.1 (P3D)","floor":"P3D","w":2,"top":13.03,"bot":12.68,"x1":46.2,"x2":46.2,"z1":-2.863,"z2":10.55,"grid":"ชั้น P3D / แถบลดท้องพื้นหนา 0.35 ม. (B8.3)"},{"beamId":223,"mark":"BB.1 (P3D)","floor":"P3D","w":2,"top":13.03,"bot":12.68,"x1":51.4,"x2":51.4,"z1":-2.863,"z2":10.55,"grid":"ชั้น P3D / แถบลดท้องพื้นหนา 0.35 ม. (B8.5)"},{"beamId":224,"mark":"BB.3 (P3D)","floor":"P3D","w":1.8,"top":13.03,"bot":12.53,"x1":71.9,"x2":71.9,"z1":-2.863,"z2":13.29,"grid":"ชั้น P3D / แถบลดท้องพื้นหนา 0.50 ม. Expansion Joint B12"},{"beamId":225,"mark":"BB.3 (P3C)","floor":"P3C","w":1.8,"top":11.68,"bot":11.18,"x1":71.9,"x2":71.9,"z1":13.29,"z2":29.513,"grid":"ชั้น P3C / แถบลดท้องพื้นหนา 0.50 ม. Expansion Joint B12"},{"beamId":226,"mark":"BRM-3 (P3D)","floor":"P3D","w":0.3,"top":13.05,"bot":12.45,"x1":96,"x2":96,"z1":-2.863,"z2":8.275,"grid":"ชั้น P3D / คานขอบตะวันออกแนว B15"},{"beamId":227,"mark":"BRM-3 (P3C)","floor":"P3C","w":0.3,"top":11.7,"bot":11.1,"x1":96,"x2":96,"z1":18.375,"z2":29.513,"grid":"ชั้น P3C / คานขอบตะวันออกแนว B15"},{"beamId":228,"mark":"BRM-1/2C (P3CD ตะวันตก)","floor":"P3CD","w":0.25,"top":14.05,"bot":12.75,"x1":-7,"x2":-7,"z1":8.275,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบซ้าย Ramp ตะวันตก (A13)","top2":12.7,"bot2":11.4},{"beamId":229,"mark":"BRM-1/2C (P3CD ตะวันตก)","floor":"P3CD","w":0.25,"top":14.05,"bot":12.75,"x1":0,"x2":0,"z1":8.275,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบขวา Ramp ตะวันตก (B1)","top2":12.7,"bot2":11.4},{"beamId":230,"mark":"BRM-1/2C (P3CD ช่วงกลาง)","floor":"P3CD","w":0.25,"top":11.35,"bot":10.05,"x1":56.6,"x2":56.6,"z1":8.29,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบซ้าย Ramp กลาง (B9.1)","top2":12.7,"bot2":11.4},{"beamId":231,"mark":"BRM-1/2C (P3CD ช่วงกลาง)","floor":"P3CD","w":0.25,"top":11.35,"bot":10.05,"x1":64.3,"x2":64.3,"z1":8.29,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบขวา Ramp กลาง (B11)","top2":12.7,"bot2":11.4},{"beamId":232,"mark":"BRM-1/2C (P3CD ตะวันออก)","floor":"P3CD","w":0.25,"top":14.05,"bot":12.75,"x1":88.3,"x2":88.3,"z1":8.275,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบซ้าย Ramp ตะวันออก (B14)","top2":12.7,"bot2":11.4},{"beamId":233,"mark":"BRM-3 (P3CD Ramp ตะวันออก)","floor":"P3CD","w":0.25,"top":14.05,"bot":12.75,"x1":96,"x2":96,"z1":8.275,"z2":18.375,"grid":"ชั้น P3CD / คานหงายขอบขวา Ramp ตะวันออก (B15)","top2":12.7,"bot2":11.4},{"beamId":234,"mark":"BRM-7 (P3D)","floor":"P3D","w":0.2,"top":13.05,"bot":12.55,"x1":10.4,"x2":18.5,"z1":13,"z2":13,"grid":"ชั้น P3D / คานเหนือโถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":235,"mark":"BRM-7 (P3D)","floor":"P3D","w":0.2,"top":13.05,"bot":12.55,"x1":16.3,"x2":18.5,"z1":18.35,"z2":18.35,"grid":"ชั้น P3D / คานใต้โถงลิฟต์ LCWB-2 (B3–B4)"},{"beamId":236,"mark":"BRM-7 (P3C)","floor":"P3C","w":0.2,"top":11.7,"bot":11.2,"x1":10.4,"x2":16.3,"z1":18.35,"z2":18.35,"grid":"ชั้น P3C / คานขอบใต้บันได ST-1B (B3–B4)"},{"beamId":237,"mark":"LB-375 (P3C)","floor":"P3C","w":0.375,"top":11.7,"bot":11.1,"x1":44.5,"x2":49.5,"z1":18.35,"z2":18.35,"grid":"ชั้น P3C / คานขอบใต้โถงลิฟต์ LCWB-1 (B8.3–B9)"},{"beamId":238,"mark":"BRM-7 (P3D)","floor":"P3D","w":0.25,"top":13.05,"bot":12.55,"x1":56.6,"x2":64.3,"z1":8.29,"z2":8.29,"grid":"ชั้น P3D / คานขอบช่องทางลาด Ramp กลาง (B9.1–B11)"},{"beamId":239,"mark":"BTFB-2","floor":"TR","w":2.5,"top":18,"bot":15.4,"x1":0,"x2":0,"z1":15.2,"z2":26.85,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B1 (กว้าง 2.50 ม.)"},{"beamId":240,"mark":"BTFB-1","floor":"TR","w":2.8,"top":18,"bot":15.4,"x1":7.8,"x2":7.8,"z1":15.2,"z2":26.85,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B2.2 (กว้าง 2.80 ม.)"},{"beamId":241,"mark":"BTFB-11","floor":"TR","w":2.5,"top":18,"bot":15.4,"x1":1.25,"x2":6.4,"z1":16.45,"z2":16.45,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BF (B1–B2.2 • กว้าง 2.50 ม.)"},{"beamId":242,"mark":"BTFB-11C","floor":"TR","w":2.5,"top":18,"bot":15.4,"x1":9.2,"x2":10.15,"z1":16.45,"z2":16.45,"grid":"Transfer ชั้น 4 (ST1B-09) / ยื่นแนว BF (B2.2–B3)"},{"beamId":243,"mark":"BTFB-12","floor":"TR","w":2.5,"top":18,"bot":15.4,"x1":1.25,"x2":6.4,"z1":25.6,"z2":25.6,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BJ (B1–B2.2 • กว้าง 2.50 ม.)"},{"beamId":244,"mark":"BTFB-10C","floor":"TR","w":4.4,"top":18,"bot":15.4,"x1":45.15,"x2":50.55,"z1":-0.25,"z2":-0.25,"grid":"Transfer ชั้น 4 (ST1B-09) / ยื่นแนว BA.1 (B8.3–B9 • กว้าง 4.40 ม.)"},{"beamId":245,"mark":"BTFB-9","floor":"TR","w":4.4,"top":18,"bot":15.4,"x1":54.05,"x2":61.3,"z1":-0.25,"z2":-0.25,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BA.1 (B9–B10 • กว้าง 4.40 ม.)"},{"beamId":246,"mark":"TFB-3","floor":"TR","w":1.5,"top":18,"bot":16.5,"x1":54.05,"x2":61.3,"z1":5,"z2":5,"grid":"Transfer ชั้น 4 (ST1B-09) / คาน TFB-3 ลึก 1.50 ม. (B9–B11)"},{"beamId":247,"mark":"BTFB-10","floor":"TR","w":3.5,"top":18,"bot":15.4,"x1":52.3,"x2":52.3,"z1":-3.245,"z2":10.25,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B9 เสมอหน้าเสา CTB-10 (กว้าง 3.50 ม., z=-3.245..10.25)"},{"beamId":248,"mark":"BTFB-8","floor":"TR","w":3.5,"top":18,"bot":15.4,"x1":56.43,"x2":61.45,"z1":10.15,"z2":10.15,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BD.2 (B9.1–B11 • กว้าง 3.50 ม.)"},{"beamId":249,"mark":"BTFB-6","floor":"TR","w":3.5,"top":18,"bot":15.4,"x1":56.43,"x2":61.45,"z1":15.3,"z2":15.3,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BF (B9.1–B11 • กว้าง 3.50 ม.)"},{"beamId":250,"mark":"BTFB-4","floor":"TR","w":3,"top":18,"bot":15.4,"x1":56.19,"x2":61.45,"z1":25.85,"z2":25.85,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว BJ (B9.1–B11 • กว้าง 3.00 ม.)"},{"beamId":251,"mark":"BTFB-7","floor":"TR","w":3.2,"top":18,"bot":15.4,"x1":62.9,"x2":62.9,"z1":-3.245,"z2":11.9,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B10–B11 เสมอหน้าเสา CTB-11/13 (กว้าง 3.20 ม., z=-3.245..11.90)"},{"beamId":252,"mark":"BTFB-5","floor":"TR","w":3,"top":18,"bot":15.4,"x1":62.95,"x2":62.95,"z1":11.9,"z2":17.05,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B10–B11 (กว้าง 3.00 ม.)"},{"beamId":253,"mark":"BTFB-3","floor":"TR","w":3,"top":18,"bot":15.4,"x1":62.95,"x2":62.95,"z1":17.05,"z2":27.35,"grid":"Transfer ชั้น 4 (ST1B-09) / แนว B10–B11 (กว้าง 3.00 ม.)"},{"beamId":254,"mark":"BLC-2","floor":"FL5","w":0.35,"top":21,"bot":20.4,"x1":13.4,"x2":16.3,"z1":18.95,"z2":18.95,"grid":"ชั้น 5 (ST1B-11) / ใต้ปล่อง LCWB-2"},{"beamId":255,"mark":"BLC-2","floor":"FL5","w":0.35,"top":21,"bot":20.4,"x1":44.35,"x2":47.25,"z1":18.95,"z2":18.95,"grid":"ชั้น 5 (ST1B-11) / ใต้ปล่อง LCWB-1A"},{"beamId":256,"mark":"BLC-2","floor":"FL5","w":0.35,"top":21,"bot":20.4,"x1":49.5,"x2":52.4,"z1":18.95,"z2":18.95,"grid":"ชั้น 5 (ST1B-11) / ใต้ปล่อง LCWB-1B"},{"beamId":257,"mark":"BLC-4","floor":"FL5","w":0.35,"top":21,"bot":20.4,"x1":52.4,"x2":55.1,"z1":17.4,"z2":17.4,"grid":"ชั้น 5 (ST1B-11) / ใต้ปล่อง LCWB-1C"},{"beamId":258,"mark":"BLC-1C","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":13.4,"x2":13.4,"z1":18.35,"z2":19.3,"grid":"ชั้น 5 (ST1B-11) / ข้างปล่อง LCWB-2"},{"beamId":259,"mark":"BLC-1C","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":16.3,"x2":16.3,"z1":18.35,"z2":19.3,"grid":"ชั้น 5 (ST1B-11) / ข้างปล่อง LCWB-2"},{"beamId":260,"mark":"BLC-1C","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":44.35,"x2":44.35,"z1":18.35,"z2":19.3,"grid":"ชั้น 5 (ST1B-11) / ข้างปล่อง LCWB-1A"},{"beamId":261,"mark":"BLC-1C","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":52.4,"x2":52.4,"z1":17.4,"z2":19.3,"grid":"ชั้น 5 (ST1B-11) / ข้างปล่อง LCWB-1B/C"},{"beamId":262,"mark":"FL5-EDGE-S","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":0,"x2":64.3,"z1":26.85,"z2":26.85,"grid":"ชั้น 5 (ST1B-11) / คานรัดขอบใต้ (B1–B10)"},{"beamId":263,"mark":"FL5-EDGE-E","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":64.3,"x2":64.3,"z1":-3.05,"z2":26.85,"grid":"ชั้น 5 (ST1B-11) / คานรัดขอบตะวันออก (B10 / BA–BJ)"},{"beamId":264,"mark":"FL5-EDGE-N","floor":"FL5","w":0.3,"top":21,"bot":20.45,"x1":47.5,"x2":64.3,"z1":-3.05,"z2":-3.05,"grid":"ชั้น 5 (ST1B-11) / คานรัดขอบเหนือ (B9–B10 / BA)"},{"beamId":265,"mark":"PTS.SLIDE-B15","floor":"FL5G","w":0.6,"top":16.2,"bot":14.1,"x1":96,"x2":96,"z1":-2.727,"z2":29.377,"grid":"ชั้น 5 จัดสวน (ST1B-10) / แนว B15 (PTS. SLIDE ON BEAM +16.20/+14.40)"},{"beamId":266,"mark":"BB.3 (500mm)","floor":"FL5G","w":1.2,"top":14.4,"bot":13.9,"x1":103.7,"x2":103.7,"z1":-2.727,"z2":29.377,"grid":"ชั้น 5 จัดสวน (ST1B-10.1) / แนว B16 (Band Beam BB.3 หนา 500 มม.)"},{"beamId":267,"mark":"FL5G-CURB-NW","floor":"FL5G","w":0.3,"top":17.25,"bot":16.55,"x1":-3.02,"x2":47.489,"z1":-2.874,"z2":-2.874,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานขอบเหนือฝั่งตะวันตก (B1–B8.3)"},{"beamId":268,"mark":"FL5G-CURB-W","floor":"FL5G","w":0.3,"top":17.25,"bot":16.55,"x1":-3.02,"x2":-3.02,"z1":-2.874,"z2":12.976,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานขอบตะวันตก (ซ้าย B1)"},{"beamId":269,"mark":"FL5G-CURB-NE1","floor":"FL5G","w":0.3,"top":16.85,"bot":15.85,"x1":64.477,"x2":96,"z1":-2.874,"z2":-2.874,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานกันดินเหนือ TOP +16.85 (B11–B15)"},{"beamId":270,"mark":"FL5G-CURB-NE2","floor":"FL5G","w":0.3,"top":16.85,"bot":14.1,"x1":96,"x2":106.593,"z1":-2.874,"z2":-2.874,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานกันดินเหนือ TOP +16.85 (B15–B16+)"},{"beamId":271,"mark":"FL5G-CURB-SE1","floor":"FL5G","w":0.3,"top":16.85,"bot":15.85,"x1":64.477,"x2":96,"z1":29.524,"z2":29.524,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานกันดินใต้ TOP +16.85 (B11–B15)"},{"beamId":272,"mark":"FL5G-CURB-SE2","floor":"FL5G","w":0.3,"top":16.85,"bot":14.1,"x1":96,"x2":106.593,"z1":29.524,"z2":29.524,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานกันดินใต้ TOP +16.85 (B15–B16+)"},{"beamId":273,"mark":"FL5G-CURB-E","floor":"FL5G","w":0.3,"top":16.85,"bot":14.1,"x1":106.443,"x2":106.443,"z1":-2.874,"z2":29.524,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานกันดินตะวันออกสุด TOP +16.85 (ขวา B16)"},{"beamId":274,"mark":"FL5G-ST3B-S","floor":"FL5G","w":0.3,"top":16.2,"bot":15.6,"x1":69.775,"x2":72.73,"z1":2.43,"z2":2.43,"grid":"ชั้น 5 จัดสวน (ST1B-10) / คานขอบช่องบันได ST-3B (B11.1–B12)"},{"beamId":275,"mark":"BLC-2","floor":"FL6","w":0.35,"top":24,"bot":23.4,"x1":13.4,"x2":16.3,"z1":18.95,"z2":18.95,"grid":"ชั้น 6 (ST1B-12) / ใต้ปล่อง LCWB-2"},{"beamId":276,"mark":"BLC-2","floor":"FL6","w":0.35,"top":24,"bot":23.4,"x1":44.35,"x2":47.25,"z1":18.95,"z2":18.95,"grid":"ชั้น 6 (ST1B-12) / ใต้ปล่อง LCWB-1A"},{"beamId":277,"mark":"BLC-2","floor":"FL6","w":0.35,"top":24,"bot":23.4,"x1":49.5,"x2":52.4,"z1":18.95,"z2":18.95,"grid":"ชั้น 6 (ST1B-12) / ใต้ปล่อง LCWB-1B"},{"beamId":278,"mark":"BLC-4","floor":"FL6","w":0.35,"top":24,"bot":23.4,"x1":52.4,"x2":55.1,"z1":17.4,"z2":17.4,"grid":"ชั้น 6 (ST1B-12) / ใต้ปล่อง LCWB-1C"},{"beamId":279,"mark":"BLC-1C","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":13.4,"x2":13.4,"z1":18.35,"z2":19.3,"grid":"ชั้น 6 (ST1B-12) / ข้างปล่อง LCWB-2"},{"beamId":280,"mark":"BLC-1C","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":16.3,"x2":16.3,"z1":18.35,"z2":19.3,"grid":"ชั้น 6 (ST1B-12) / ข้างปล่อง LCWB-2"},{"beamId":281,"mark":"BLC-1C","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":44.35,"x2":44.35,"z1":18.35,"z2":19.3,"grid":"ชั้น 6 (ST1B-12) / ข้างปล่อง LCWB-1A"},{"beamId":282,"mark":"BLC-1C","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":52.4,"x2":52.4,"z1":17.4,"z2":19.3,"grid":"ชั้น 6 (ST1B-12) / ข้างปล่อง LCWB-1B/C"},{"beamId":283,"mark":"BLC-3C","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":55.1,"x2":55.1,"z1":15.8,"z2":18.95,"grid":"ชั้น 6 (ST1B-12) / ข้างปล่อง LCWB-1C ฝั่งตะวันออก"},{"beamId":284,"mark":"LB-375","floor":"FL6","w":0.25,"top":24,"bot":23.625,"x1":16.15,"x2":16.15,"z1":13.3,"z2":18.2,"grid":"ชั้น 6 (ST1B-12) / คานทับหลังลิฟต์ LCWB-2"},{"beamId":285,"mark":"LB-375","floor":"FL6","w":0.25,"top":24,"bot":23.625,"x1":47.1,"x2":47.1,"z1":13.3,"z2":18.2,"grid":"ชั้น 6 (ST1B-12) / คานทับหลังลิฟต์ LCWB-1A"},{"beamId":286,"mark":"LB-375","floor":"FL6","w":0.25,"top":24,"bot":23.625,"x1":49.65,"x2":49.65,"z1":13.3,"z2":18.2,"grid":"ชั้น 6 (ST1B-12) / คานทับหลังลิฟต์ LCWB-1B"},{"beamId":287,"mark":"LB-275","floor":"FL6","w":0.25,"top":24,"bot":23.725,"x1":52.5,"x2":55,"z1":15.8,"z2":15.8,"grid":"ชั้น 6 (ST1B-12) / คานทับหลังลิฟต์ LCWB-1C"},{"beamId":288,"mark":"FL6-EDGE-SW","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":0,"x2":15.6,"z1":25.75,"z2":25.75,"grid":"ชั้น 6 (ST1B-12) / คานขอบใต้-ตะวันตก (B1–B3.1 / แนว BJ)"},{"beamId":289,"mark":"FL6-EDGE-SC","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":15.6,"x2":57.2,"z1":26.875,"z2":26.875,"grid":"ชั้น 6 (ST1B-12) / คานขอบใต้-กลาง (B3.1–B9.2)"},{"beamId":290,"mark":"FL6-EDGE-SE","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":57.2,"x2":64.22,"z1":25.6,"z2":25.6,"grid":"ชั้น 6 (ST1B-12) / คานขอบใต้-ตะวันออก (B9.2–B10 / แนว BH)"},{"beamId":291,"mark":"FL6-EDGE-E","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":64.22,"x2":64.22,"z1":-3.05,"z2":25.6,"grid":"ชั้น 6 (ST1B-12) / คานขอบตะวันออก (B10 / BA–BH)"},{"beamId":292,"mark":"FL6-EDGE-N","floor":"FL6","w":0.3,"top":24,"bot":23.45,"x1":50.64,"x2":64.22,"z1":-3.05,"z2":-3.05,"grid":"ชั้น 6 (ST1B-12) / คานขอบเหนือ (B9–B10 / BA)"}],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19:B1":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[96],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"dimensionLines":[]}</script>
 </body>
 </html>
