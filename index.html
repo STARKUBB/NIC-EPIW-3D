@@ -1230,7 +1230,7 @@
       </details>
 
       <!-- Discipline 4: Landscape (หมวดงานภูมิสถาปัตย์) -->
-      <details id="disc-landscape-acc" class="bim-acc" open>
+      <details id="disc-landscape-acc" class="bim-acc">
         <summary>
           <span class="flex items-center gap-1.5 text-slate-800 min-w-0">
             <i data-lucide="trees" class="w-3.5 h-3.5 text-green-600 shrink-0"></i>
@@ -3766,12 +3766,31 @@
         opacity: 0.55
       });
 
-      function addWwtbBox(x1, x2, z1, z2, yBot, yTop, mat, targetGroup) {
+      const wwtbPartRecords = [];
+      const pickableWwtb = [];
+      const wwtbPartMap = new Map();
+
+      function registerWwtbPart(key, cat, title, sub, mesh, edgeMesh, kind) {
+        let rec = wwtbPartMap.get(key);
+        if (!rec) {
+          rec = { key, cat, title, sub, kind, meshes: [], edgeMeshes: [] };
+          wwtbPartMap.set(key, rec);
+          wwtbPartRecords.push(rec);
+        }
+        mesh.userData = Object.assign({}, mesh.userData, { wwtbKey: key, wwtbCat: cat, wwtbPart: title });
+        rec.meshes.push(mesh);
+        if (edgeMesh) rec.edgeMeshes.push(edgeMesh);
+        pickableWwtb.push(mesh);
+        return rec;
+      }
+
+      function addWwtbBox(x1, x2, z1, z2, yBot, yTop, mat, targetGroup, key, cat, title, sub, kind) {
         const w = Math.abs(x2 - x1);
         const d = Math.abs(z2 - z1);
         const h = Math.abs(yTop - yBot);
         const g = applyWorldBoxUVs(new THREE.BoxGeometry(w, h, d));
-        const m = new THREE.Mesh(g, mat);
+        const meshMat = key ? mat.clone() : mat;
+        const m = new THREE.Mesh(g, meshMat);
         m.position.set((x1 + x2) / 2 - CENTER_X, (yBot + yTop) / 2, (z1 + z2) / 2 - CENTER_Z);
         m.castShadow = true;
         m.receiveShadow = true;
@@ -3779,56 +3798,59 @@
         const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), wwtbEdgeMat);
         e.position.copy(m.position);
         (targetGroup || slabGroup).add(e);
+        if (key) {
+          registerWwtbPart(key, cat, title, sub, m, e, kind || (cat === 'wall' ? 'wall' : (cat === 'beam' ? 'beam' : 'slab')));
+        }
         return m;
       }
 
       // 1) Base Slab SBWT-2 (23.490 x 12.360 x 0.50 m, EL. -5.50 to -5.00 m)
       const WX0 = 15.205, WX1 = 38.695;
       const WZ0 = -3.125, WZ1 = 9.235;
-      addWwtbBox(WX0, WX1, WZ0, WZ1, -5.50, -5.00, wwtbSlabMat);
+      addWwtbBox(WX0, WX1, WZ0, WZ1, -5.50, -5.00, wwtbSlabMat, slabGroup, 'wb:slab:bottom', 'slab', 'พื้นก้นบ่อ SBWT-2 (WWTB-1)', 'หนา 500 มม. • EL. -5.50 ถึง -5.00 ม. (23.49×12.36 ม.)', 'slab');
 
       // 2) Foundation Tie Beams under Tank (BFTB-1 800x1400, BFTB-2 800x1400, BFTB-3 650x1350)
       //    N-S beams along B3.1, B4.2/B5, B6.1, B7.2
       [15.400, 23.100, 30.800, 38.500].forEach((bx) => {
-        addWwtbBox(bx - 0.40, bx + 0.40, WZ0, 10.550, -6.40, -5.50, wwtbBeamMat);
+        addWwtbBox(bx - 0.40, bx + 0.40, WZ0, 10.550, -6.40, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
       });
       //    N-S BFTB-3 under partition walls (B4=19.25 and Return Sludge wall=36.35)
       [19.250, 36.350].forEach((bx) => {
-        addWwtbBox(bx - 0.325, bx + 0.325, WZ0, WZ1, -6.35, -5.50, wwtbBeamMat);
+        addWwtbBox(bx - 0.325, bx + 0.325, WZ0, WZ1, -6.35, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
       });
       //    E-W beams along North edge, Middle divider, and South edge (BFTB-2 / BFTB-3)
-      addWwtbBox(WX0, WX1, WZ0, WZ0 + 0.65, -6.35, -5.50, wwtbBeamMat);
-      addWwtbBox(23.100, WX1, 2.758, 3.408, -6.35, -5.50, wwtbBeamMat);
-      addWwtbBox(WX0, 23.100, 4.700, 5.350, -6.35, -5.50, wwtbBeamMat);
-      addWwtbBox(WX0, WX1, WZ1 - 0.80, WZ1, -6.40, -5.50, wwtbBeamMat);
+      addWwtbBox(WX0, WX1, WZ0, WZ0 + 0.65, -6.35, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
+      addWwtbBox(23.100, WX1, 2.758, 3.408, -6.35, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
+      addWwtbBox(WX0, 23.100, 4.700, 5.350, -6.35, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
+      addWwtbBox(WX0, WX1, WZ1 - 0.80, WZ1, -6.40, -5.50, wwtbBeamMat, slabGroup, 'wb:beam:tie', 'beam', 'คานฐานรากใต้บ่อ BFTB-1/2/3 (WWTB-1)', 'EL. -6.40 ถึง -5.50 ม.', 'beam');
 
       // 3) Perimeter Walls WWTB-1 (t = 0.375 m, EL. -5.00 to -0.05 m)
       const Y_BASE = -5.00, Y_TOP = -0.05;
-      addWwtbBox(WX0, WX1, WZ0, WZ0 + 0.375, Y_BASE, Y_TOP, wwtbWallMat); // North
-      addWwtbBox(WX0, WX1, WZ1 - 0.375, WZ1, Y_BASE, Y_TOP, wwtbWallMat); // South
-      addWwtbBox(WX0, WX0 + 0.375, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat); // West
-      addWwtbBox(WX1 - 0.375, WX1, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat); // East
+      addWwtbBox(WX0, WX1, WZ0, WZ0 + 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:north', 'wall', 'ผนังบ่อ WWTB-1 ด้านเหนือ', 'หนา 375 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall'); // North
+      addWwtbBox(WX0, WX1, WZ1 - 0.375, WZ1, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:south', 'wall', 'ผนังบ่อ WWTB-1 ด้านใต้', 'หนา 375 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall'); // South
+      addWwtbBox(WX0, WX0 + 0.375, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:west', 'wall', 'ผนังบ่อ WWTB-1 ด้านตะวันตก', 'หนา 375 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall'); // West
+      addWwtbBox(WX1 - 0.375, WX1, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:east', 'wall', 'ผนังบ่อ WWTB-1 ด้านตะวันออก', 'หนา 375 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall'); // East
 
       // 4) Internal Partition Walls WWTB-2 (t = 0.325 m) & Grease Trap Baffle WWTB-2.1 (t = 0.20 m)
       //    N-S Full partitions at B4.2 (22.937..23.262), B6.1 (30.637..30.962), and Sed/Sludge (36.187..36.512)
-      addWwtbBox(22.937, 23.262, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat);
-      addWwtbBox(30.637, 30.962, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat);
-      addWwtbBox(36.187, 36.512, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat);
+      addWwtbBox(22.937, 23.262, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:part1', 'wall', 'ผนังกั้นห้อง WWTB-2 แนว B4.2', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
+      addWwtbBox(30.637, 30.962, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:part2', 'wall', 'ผนังกั้นห้อง WWTB-2 แนว B6.1', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
+      addWwtbBox(36.187, 36.512, WZ0 + 0.375, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:part3', 'wall', 'ผนังกั้นห้อง WWTB-2 บ่อตกตะกอน/สูบตะกอน', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
 
       //    E-W Divider (Right 3 zones: Aeration / Sedimentation / Return Sludge) at z = 2.920..3.245
-      addWwtbBox(23.262, WX1 - 0.375, 2.920, 3.245, Y_BASE, Y_TOP, wwtbWallMat);
+      addWwtbBox(23.262, WX1 - 0.375, 2.920, 3.245, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:div_ew1', 'wall', 'ผนังกั้นกลาง WWTB-2 โซนขวา (AT/SED/RS)', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
 
       //    E-W Divider (Left zone: Equalization vs Septic/Grease) at z = 4.862..5.187
-      addWwtbBox(WX0 + 0.375, 22.937, 4.862, 5.187, Y_BASE, Y_TOP, wwtbWallMat);
+      addWwtbBox(WX0 + 0.375, 22.937, 4.862, 5.187, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:div_ew2', 'wall', 'ผนังกั้นกลาง WWTB-2 โซนซ้าย (EQ/Septic)', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
 
       //    N-S Partition between Septic Tank & Grease Trap at x = 19.087..19.412
-      addWwtbBox(19.087, 19.412, 5.187, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat);
+      addWwtbBox(19.087, 19.412, 5.187, WZ1 - 0.375, Y_BASE, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:septic_grease', 'wall', 'ผนังกั้นบ่อเกรอะ/ดักไขมัน WWTB-2', 'หนา 325 มม. • EL. -5.00 ถึง -0.05 ม.', 'wall');
 
       //    Hanging Baffle Wall WWTB-2.1 inside Grease Trap (t = 0.20 m, bottom at -4.00 m = 1.0 m clear opening!)
-      addWwtbBox(21.075, 21.275, 5.187, WZ1 - 0.375, -4.00, Y_TOP, wwtbWallMat);
+      addWwtbBox(21.075, 21.275, 5.187, WZ1 - 0.375, -4.00, Y_TOP, wwtbWallMat, slabGroup, 'wb:wall:baffle', 'wall', 'ผนังแขวนดักไขมัน WWTB-2.1', 'หนา 200 มม. • EL. -4.00 ถึง -0.05 ม.', 'wall');
 
       // 5) 60-degree Pyramidal Sloped Hoppers inside Sedimentation Tanks 1 & 2
-      function addSedimentationHopper(x1, x2, z1, z2, yTopH, yBotH) {
+      function addSedimentationHopper(x1, x2, z1, z2, yTopH, yBotH, key, title) {
         const cx = (x1 + x2) / 2 - CENTER_X;
         const cz = (z1 + z2) / 2 - CENTER_Z;
         const tw = (x2 - x1) / 2;
@@ -3858,15 +3880,18 @@
         geo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
         geo.setIndex(indices);
         geo.computeVertexNormals();
-        const mesh = new THREE.Mesh(geo, wwtbHopperMat);
+        const mesh = new THREE.Mesh(geo, key ? wwtbHopperMat.clone() : wwtbHopperMat);
         slabGroup.add(mesh);
         const edges = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wwtbEdgeMat);
         slabGroup.add(edges);
+        if (key) {
+          registerWwtbPart(key, 'slab', title, 'กรวยตกตะกอน 60° • EL. -4.98 ถึง -1.05 ม.', mesh, edges, 'hopper');
+        }
       }
 
       // Sedimentation Tank 2 (North) & Tank 1 (South)
-      addSedimentationHopper(30.962, 36.187, -2.750, 2.920, -1.05, -4.98);
-      addSedimentationHopper(30.962, 36.187,  3.245, 8.860, -1.05, -4.98);
+      addSedimentationHopper(30.962, 36.187, -2.750, 2.920, -1.05, -4.98, 'wb:hopper:sed2', 'กรวยตกตะกอน 2 SED-2 (WWTB-1)');
+      addSedimentationHopper(30.962, 36.187,  3.245, 8.860, -1.05, -4.98, 'wb:hopper:sed1', 'กรวยตกตะกอน 1 SED-1 (WWTB-1)');
 
       // 6) Water Surface Planes + Chamber Labels for all 9 WWTB-1 Chambers
       const WWTB_CHAMBERS = [
@@ -4495,33 +4520,50 @@
         color: 0x083344, transparent: true, opacity: 0.42
       });
 
-      function addWwta2Box(x1, x2, y1, y2, z1, z2, mat, label) {
+      const wwta2PartRecords = [];
+      const pickableWwta2 = [];
+
+      function registerWwta2Part(key, cat, title, sub, mesh, edgeMesh, kind, extraMeshes) {
+        const rec = { key, cat, title, sub, mesh, edgeMesh: edgeMesh || null, kind, extraMeshes: extraMeshes || [] };
+        mesh.userData = Object.assign({}, mesh.userData, { wwta2Key: key, wwta2Cat: cat, wwta2Part: title });
+        wwta2PartRecords.push(rec);
+        pickableWwta2.push(mesh);
+        return rec;
+      }
+
+      function addWwta2Box(x1, x2, y1, y2, z1, z2, mat, label, key, cat, title, sub) {
         const w = x2 - x1, h = y2 - y1, d = z2 - z1;
         const geo = applyWorldBoxUVs(new THREE.BoxGeometry(w, h, d));
-        const mesh = new THREE.Mesh(geo, mat);
+        const meshMat = key ? mat.clone() : mat;
+        const mesh = new THREE.Mesh(geo, meshMat);
         mesh.position.set((x1 + x2) / 2 - CENTER_X, (y1 + y2) / 2, (z1 + z2) / 2 - CENTER_Z);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         mesh.userData = { wwta2Part: label };
-        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), wwta2EdgeMat));
+        const edgeMesh = new THREE.LineSegments(new THREE.EdgesGeometry(geo), wwta2EdgeMat);
+        mesh.add(edgeMesh);
         wwta2Group.add(mesh);
+        if (key) {
+          const kind = cat === 'wall' ? 'wall' : (cat === 'beam' ? 'beam' : 'slab');
+          registerWwta2Part(key, cat, title || label, sub || `${w.toFixed(2)}×${d.toFixed(2)}×${h.toFixed(2)} ม.`, mesh, edgeMesh, kind, []);
+        }
         return mesh;
       }
 
       // 1) Bottom Flat Slab SWWT-2 (500 mm thick, EL. -6.000 to -5.500 m)
-      addWwta2Box(15.400, 57.400, -6.000, -5.500, -7.350, -4.350, wwta2SlabMat, 'พื้นก้นบ่อ SWWT-2 (หนา 500 มม., SFL. -5.50 ม., 3.00×42.00 ม.)');
+      addWwta2Box(15.400, 57.400, -6.000, -5.500, -7.350, -4.350, wwta2SlabMat, 'พื้นก้นบ่อ SWWT-2 (หนา 500 มม., SFL. -5.50 ม., 3.00×42.00 ม.)', 'w2:slab:bottom', 'slab', 'พื้นก้นบ่อ SWWT-2', 'หนา 500 มม. • SFL. -5.50 ม. (3.00×42.00 ม.)');
 
       // 2) Perimeter Walls WWTP-1 (375 mm thick) & Partition Wall WWTP-2 (325 mm thick)
       // North Long Wall (Z = -7.350..-6.975)
-      addWwta2Box(15.400, 57.400, -5.500, -0.250, -7.350, -6.975, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านเหนือ WWTP-1 (หนา 375 มม., EL. -5.50 ถึง -0.25 ม.)');
+      addWwta2Box(15.400, 57.400, -5.500, -0.250, -7.350, -6.975, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านเหนือ WWTP-1 (หนา 375 มม., EL. -5.50 ถึง -0.25 ม.)', 'w2:wall:north', 'wall', 'ผนังบ่อด้านเหนือ WWTP-1', 'หนา 375 มม. • EL. -5.50 ถึง -0.25 ม. (ยาว 42.00 ม.)');
       // South Long Wall (Z = -4.725..-4.350)
-      addWwta2Box(15.400, 57.400, -5.500, -0.250, -4.725, -4.350, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านใต้ WWTP-1 (หนา 375 มม., EL. -5.50 ถึง -0.25 ม.)');
+      addWwta2Box(15.400, 57.400, -5.500, -0.250, -4.725, -4.350, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านใต้ WWTP-1 (หนา 375 มม., EL. -5.50 ถึง -0.25 ม.)', 'w2:wall:south', 'wall', 'ผนังบ่อด้านใต้ WWTP-1', 'หนา 375 มม. • EL. -5.50 ถึง -0.25 ม. (ยาว 42.00 ม.)');
       // West End Wall on GL.B3.1 (X = 15.400..15.775)
-      addWwta2Box(15.400, 15.775, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านตะวันตกแนว B3.1 WWTP-1 (หนา 375 มม.)');
+      addWwta2Box(15.400, 15.775, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านตะวันตกแนว B3.1 WWTP-1 (หนา 375 มม.)', 'w2:wall:west', 'wall', 'ผนังบ่อด้านตะวันตก B3.1 WWTP-1', 'หนา 375 มม. • EL. -5.50 ถึง -0.25 ม. (กว้าง 2.25 ม.)');
       // East End Wall past GL.B9.1 (X = 57.025..57.400)
-      addWwta2Box(57.025, 57.400, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านตะวันออก WWTP-1 (หนา 375 มม.)');
+      addWwta2Box(57.025, 57.400, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังบ่อ WWTA-2 ด้านตะวันออก WWTP-1 (หนา 375 มม.)', 'w2:wall:east', 'wall', 'ผนังบ่อด้านตะวันออก WWTP-1', 'หนา 375 มม. • EL. -5.50 ถึง -0.25 ม. (กว้าง 2.25 ม.)');
       // Middle Partition Wall WWTP-2 (325 mm thick, X = 41.675..42.000) separating Sludge Tank (264.75 m³) & Pump Tank (133.25 m³)
-      addWwta2Box(41.675, 42.000, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังกั้นกลาง WWTP-2 (หนา 325 มม., กั้นบ่อเก็บตะกอนส่วนเกิน / บ่อสูบน้ำทิ้ง)');
+      addWwta2Box(41.675, 42.000, -5.500, -0.250, -6.975, -4.725, wwta2WallMat, 'ผนังกั้นกลาง WWTP-2 (หนา 325 มม., กั้นบ่อเก็บตะกอนส่วนเกิน / บ่อสูบน้ำทิ้ง)', 'w2:wall:mid', 'wall', 'ผนังกั้นกลาง WWTP-2', 'หนา 325 มม. • กั้นบ่อเก็บตะกอน / บ่อสูบน้ำทิ้ง');
 
       // 3) Top Cover Slab SWWT-1 (200 mm thick, EL. -0.250 to -0.050 m) with 4 Exact BLOCK OUT Manhole Openings
       (function buildWwta2CoverSlab() {
@@ -4552,17 +4594,19 @@
 
         const extGeo = new THREE.ExtrudeGeometry(s, { depth: 0.200, bevelEnabled: false });
         extGeo.rotateX(-Math.PI / 2);
-        const coverMesh = new THREE.Mesh(extGeo, wwta2SlabMat);
+        const coverMesh = new THREE.Mesh(extGeo, wwta2SlabMat.clone());
         coverMesh.position.set(-CENTER_X, -0.250, -CENTER_Z);
         coverMesh.castShadow = true;
         coverMesh.receiveShadow = true;
         coverMesh.userData = { wwta2Part: 'พื้นฝาบ่อ SWWT-1 (หนา 200 มม., EL. -0.05 ม.) พร้อมช่องเปิดฝาบ่อ 4 ช่อง' };
-        coverMesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(extGeo), wwta2EdgeMat));
+        const coverEdge = new THREE.LineSegments(new THREE.EdgesGeometry(extGeo), wwta2EdgeMat);
+        coverMesh.add(coverEdge);
         wwta2Group.add(coverMesh);
 
         // Metallic Manhole Curb Frames around the 4 Block-Outs
         const frameMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.42, metalness: 0.65 });
         const ft = 0.06, fh = 0.05;
+        const coverFrames = [];
         blockOuts.forEach(([hx1, hx2, hz1, hz2]) => {
           const yTop = -0.050 + fh / 2;
           [
@@ -4574,17 +4618,19 @@
             const fm = new THREE.Mesh(new THREE.BoxGeometry(fx2 - fx1, fh, fz2 - fz1), frameMat);
             fm.position.set((fx1 + fx2) / 2 - CENTER_X, yTop, (fz1 + fz2) / 2 - CENTER_Z);
             wwta2Group.add(fm);
+            coverFrames.push(fm);
           });
         });
+        registerWwta2Part('w2:slab:cover', 'slab', 'พื้นฝาบ่อ SWWT-1', 'หนา 200 มม. • EL. -0.05 ม. (ช่องเปิดฝาบ่อ 4 ช่อง)', coverMesh, coverEdge, 'slab', coverFrames);
       })();
 
       // 4) South Connecting Slab SWWT-01B (830 mm wide, EL. -0.075 to -0.275 m, 10 mm Exp. Joint from Bldg B North Apron)
-      addWwta2Box(15.400, 57.400, -0.275, -0.075, -4.350, -3.520, wwta2SlabMat, 'พื้นเชื่อมต่อ SWWT-01B ฝั่งใต้ (หนา 200 มม., SFL. -0.075 ม., Expansion Joint 10 มม.)');
+      addWwta2Box(15.400, 57.400, -0.275, -0.075, -4.350, -3.520, wwta2SlabMat, 'พื้นเชื่อมต่อ SWWT-01B ฝั่งใต้ (หนา 200 มม., SFL. -0.075 ม., Expansion Joint 10 มม.)', 'w2:slab:south', 'slab', 'พื้นเชื่อมต่อ SWWT-01B ฝั่งใต้', 'หนา 200 มม. • SFL. -0.075 ม. (Expansion Joint 10 มม.)');
 
       // 5) North Road Slab SWWT-01B (2.635 m wide, EL. -0.100 to -0.300 m) + Road Curb + Cap Beam (550x500 mm)
-      addWwta2Box(15.400, 57.400, -0.300, -0.100, -9.985, -7.350, wwta2SlabMat, 'พื้นถนนเหนือบ่อ SWWT-01B ฝั่งเหนือ (หนา 200 มม., SFL. -0.10 ม.)');
-      addWwta2Box(15.400, 57.400, -0.100, 0.050, -9.985, -9.835, wwta2BeamMat, 'คันหินขอบถนน CURB ฝั่งเหนือบ่อ WWTA-2 (สูง 150 มม.)');
-      addWwta2Box(15.400, 57.400, -0.800, -0.300, -8.533, -7.983, wwta2BeamMat, 'คานหัวเสาเข็ม CAP BEAM 550×500 มม. รองรับพื้นถนนฝั่งเหนือ (Z = -8.258 ม.)');
+      addWwta2Box(15.400, 57.400, -0.300, -0.100, -9.985, -7.350, wwta2SlabMat, 'พื้นถนนเหนือบ่อ SWWT-01B ฝั่งเหนือ (หนา 200 มม., SFL. -0.10 ม.)', 'w2:slab:north', 'slab', 'พื้นถนนเหนือบ่อ SWWT-01B ฝั่งเหนือ', 'หนา 200 มม. • SFL. -0.10 ม. (กว้าง 2.635 ม.)');
+      addWwta2Box(15.400, 57.400, -0.100, 0.050, -9.985, -9.835, wwta2BeamMat, 'คันหินขอบถนน CURB ฝั่งเหนือบ่อ WWTA-2 (สูง 150 มม.)', 'w2:beam:curb', 'beam', 'คันหินขอบถนน CURB (WWTA-2)', 'สูง 150 มม. • EL. -0.10 ถึง +0.05 ม.');
+      addWwta2Box(15.400, 57.400, -0.800, -0.300, -8.533, -7.983, wwta2BeamMat, 'คานหัวเสาเข็ม CAP BEAM 550×500 มม. รองรับพื้นถนนฝั่งเหนือ (Z = -8.258 ม.)', 'w2:beam:cap', 'beam', 'คานหัวเสาเข็ม CAP BEAM (WWTA-2)', '550×500 มม. • Z = -8.258 ม.');
 
       // 6) 32 Spun Piles Ø400 x 22.00 m (P1–P32, Cut-off -5.95 m) + 17 Driven I-26 Piles (260x260 mm @ 2.50 m, Cut-off -0.45 m)
       (function buildWwta2Piles() {
@@ -4669,17 +4715,51 @@
         color: 0x1e3a8a, transparent: true, opacity: 0.42
       });
 
-      function addGutterBox(parent, x1, x2, y1, y2, z1, z2, mat, label) {
+      const GUTTER_SPLIT_BF_Z = 15.350; // GL.BF split line for 2-phase pouring
+      const gutterPartRecords = [
+        {
+          key: 'gt:north',
+          title: 'ราง Gutter ส่วนเหนือ (ก่อน GL.BF)',
+          sub: 'Z = -3.36 ถึง 15.35 ม. (ยาว 18.71 ม.) • คู่ตะวันตก-ตะวันออก • บ่อ Service 3 จุด',
+          grid: 'B9.1–B11 / BA.1–BF',
+          meshes: [],
+          edgeMeshes: [],
+          frameMeshes: [],
+          coverMeshes: []
+        },
+        {
+          key: 'gt:south',
+          title: 'ราง Gutter ส่วนใต้ (หลัง GL.BF)',
+          sub: 'Z = 15.35 ถึง 29.21 ม. (ยาว 13.86 ม.) • คู่ตะวันตก-ตะวันออก • บ่อ Service 2 จุด',
+          grid: 'B9.1–B11 / BF–BJ',
+          meshes: [],
+          edgeMeshes: [],
+          frameMeshes: [],
+          coverMeshes: []
+        }
+      ];
+      const pickableGutter = [];
+      const gutterPartMap = new Map(gutterPartRecords.map((r) => [r.key, r]));
+
+      function addGutterBox(parent, x1, x2, y1, y2, z1, z2, mat, label, halfKey, kind) {
         const w = x2 - x1, h = y2 - y1, d = z2 - z1;
         if (w <= 0.005 || h <= 0.005 || d <= 0.005) return null;
         const geo = applyWorldBoxUVs(new THREE.BoxGeometry(w, h, d));
-        const mesh = new THREE.Mesh(geo, mat);
+        const meshMat = halfKey ? mat.clone() : mat;
+        const mesh = new THREE.Mesh(geo, meshMat);
         mesh.position.set((x1 + x2) / 2 - CENTER_X, (y1 + y2) / 2, (z1 + z2) / 2 - CENTER_Z);
         mesh.castShadow = true;
         mesh.receiveShadow = true;
-        if (label) mesh.userData = { gutterPart: label };
-        mesh.add(new THREE.LineSegments(new THREE.EdgesGeometry(geo), gutterEdgeMat));
+        mesh.userData = { gutterPart: label || '', gutterKey: halfKey || null, gutterKind: kind || 'wall' };
+        const edgeMesh = new THREE.LineSegments(new THREE.EdgesGeometry(geo), gutterEdgeMat);
+        mesh.add(edgeMesh);
         parent.add(mesh);
+        if (halfKey && gutterPartMap.has(halfKey)) {
+          const rec = gutterPartMap.get(halfKey);
+          rec.meshes.push(mesh);
+          rec.edgeMeshes.push(edgeMesh);
+          pickableGutter.push(mesh);
+        }
         return mesh;
       }
 
@@ -4721,19 +4801,32 @@
         GUTTERS.forEach((g) => {
           // Split full Z range into alternating Closed (SECTION I) and Service Pit (SECTION I.1) segments
           let cursor = Z_START;
-          const segments = [];
+          const rawSegments = [];
           g.pits.forEach(([pz1, pz2]) => {
             const padZ1 = Math.max(Z_START, pz1 - 0.25);
             const padZ2 = Math.min(Z_END,   pz2 + 0.25);
-            if (padZ1 > cursor + 0.01) segments.push({ type: 'closed', z1: cursor, z2: padZ1 });
-            segments.push({ type: 'service', z1: padZ1, z2: padZ2, openZ1: pz1, openZ2: pz2 });
+            if (padZ1 > cursor + 0.01) rawSegments.push({ type: 'closed', z1: cursor, z2: padZ1 });
+            rawSegments.push({ type: 'service', z1: padZ1, z2: padZ2, openZ1: pz1, openZ2: pz2 });
             cursor = padZ2;
           });
-          if (cursor < Z_END - 0.01) segments.push({ type: 'closed', z1: cursor, z2: Z_END });
+          if (cursor < Z_END - 0.01) rawSegments.push({ type: 'closed', z1: cursor, z2: Z_END });
+
+          // Split any closed segment crossing GL.BF (Z = 15.350 m) into North & South pour halves
+          const segments = [];
+          rawSegments.forEach((seg) => {
+            if (seg.type === 'closed' && seg.z1 < GUTTER_SPLIT_BF_Z - 0.01 && seg.z2 > GUTTER_SPLIT_BF_Z + 0.01) {
+              segments.push({ type: 'closed', z1: seg.z1, z2: GUTTER_SPLIT_BF_Z });
+              segments.push({ type: 'closed', z1: GUTTER_SPLIT_BF_Z, z2: seg.z2 });
+            } else {
+              segments.push(seg);
+            }
+          });
 
           segments.forEach((seg) => {
             const zMid = (seg.z1 + seg.z2) / 2;
             const invY = invertAt(zMid); // -0.75..-0.90 m
+            const halfKey = zMid <= GUTTER_SPLIT_BF_Z ? 'gt:north' : 'gt:south';
+            const rec = gutterPartMap.get(halfKey);
 
             if (seg.type === 'closed') {
               // SECTION I (Closed Trench under SG-11): 150 mm side walls, 150 mm bottom slab
@@ -4741,16 +4834,19 @@
               // Bottom slab
               addGutterBox(
                 gutterB91Group, g.xIn1 - wT, g.xIn2 + wT, invY - bT, invY, seg.z1, seg.z2,
-                gutterSlabMat, `${g.name} — SECTION I (รางปิด, พื้นหนา 150 มม., SFL. ${invY.toFixed(2)} ม.)`
+                gutterSlabMat, `${g.name} — SECTION I (รางปิด, พื้นหนา 150 มม., SFL. ${invY.toFixed(2)} ม.)`,
+                halfKey, 'slab'
               );
               // Left & Right 150 mm walls rising to SG-11 soffit (EL. -0.35 m)
               addGutterBox(
                 gutterB91Group, g.xIn1 - wT, g.xIn1, invY, -0.350, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — ผนังรางปิด SECTION I (หนา 150 มม.)`
+                gutterWallMat, `${g.name} — ผนังรางปิด SECTION I (หนา 150 มม.)`,
+                halfKey, 'wall'
               );
               addGutterBox(
                 gutterB91Group, g.xIn2, g.xIn2 + wT, invY, -0.350, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — ผนังรางปิด SECTION I (หนา 150 มม.)`
+                gutterWallMat, `${g.name} — ผนังรางปิด SECTION I (หนา 150 มม.)`,
+                halfKey, 'wall'
               );
             } else {
               // SECTION I.1 (Service Pit): 350 mm heavy side walls, 300 mm heavy bottom slab, 700x700 opening + steel frame + cover
@@ -4758,25 +4854,30 @@
               // Heavy 300 mm bottom slab (down to EL. -1.20 m)
               addGutterBox(
                 gutterB91Group, g.xIn1 - wT, g.xIn2 + wT, invY - bT, invY, seg.z1, seg.z2,
-                gutterSlabMat, `${g.name} — SECTION I.1 บ่อฝา Service (พื้นหนา 300 มม., ผนัง 350 มม.)`
+                gutterSlabMat, `${g.name} — SECTION I.1 บ่อฝา Service (พื้นหนา 300 มม., ผนัง 350 มม.)`,
+                halfKey, 'slab'
               );
               // Heavy 350 mm left & right walls rising up to cover rebate level (EL. -0.150 m)
               addGutterBox(
                 gutterB91Group, g.xIn1 - wT, g.xIn1, invY, -0.150, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — ผนังบ่อฝา Service SECTION I.1 (หนา 350 มม.)`
+                gutterWallMat, `${g.name} — ผนังบ่อฝา Service SECTION I.1 (หนา 350 มม.)`,
+                halfKey, 'wall'
               );
               addGutterBox(
                 gutterB91Group, g.xIn2, g.xIn2 + wT, invY, -0.150, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — ผนังบ่อฝา Service SECTION I.1 (หนา 350 มม.)`
+                gutterWallMat, `${g.name} — ผนังบ่อฝา Service SECTION I.1 (หนา 350 มม.)`,
+                halfKey, 'wall'
               );
               // Rebate upper concrete cheeks (50 mm step back -> 700 mm clear opening at EL. -0.150..-0.050)
               addGutterBox(
                 gutterB91Group, g.xIn1 - wT, g.xIn1 - 0.050, -0.150, -0.050, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — บ่ารับฝา Service (ลึก 100 มม.)`
+                gutterWallMat, `${g.name} — บ่ารับฝา Service (ลึก 100 มม.)`,
+                halfKey, 'wall'
               );
               addGutterBox(
                 gutterB91Group, g.xIn2 + 0.050, g.xIn2 + wT, -0.150, -0.050, seg.z1, seg.z2,
-                gutterWallMat, `${g.name} — บ่ารับฝา Service (ลึก 100 มม.)`
+                gutterWallMat, `${g.name} — บ่ารับฝา Service (ลึก 100 มม.)`,
+                halfKey, 'wall'
               );
 
               // Steel perimeter angle frame around the 700x700 mm Service Opening
@@ -4792,6 +4893,7 @@
                 const fm = new THREE.Mesh(new THREE.BoxGeometry(fx2 - fx1, 0.06, fz2 - fz1), gutterFrameMat);
                 fm.position.set((fx1 + fx2) / 2 - CENTER_X, -0.065, (fz1 + fz2) / 2 - CENTER_Z);
                 gutterB91Group.add(fm);
+                if (rec) rec.frameMeshes.push(fm);
               });
 
               // Removable Heavy-Duty Service Cover Plate (seated flush at EL. -0.050..-0.110 m)
@@ -4801,18 +4903,21 @@
               cover.receiveShadow = true;
               cover.userData = { gutterPart: `ฝา Service บ่อ Gutter (700×700 มม., SECTION I.1)` };
               gutterCoversGroup.add(cover);
+              if (rec) rec.coverMeshes.push(cover);
             }
           });
 
           // Closed North Head End-Wall (200 mm thick at Z = -3.360..-3.160 m)
           addGutterBox(
             gutterB91Group, g.xIn1 - 0.350, g.xIn2 + 0.350, -1.050, -0.050, Z_START, Z_START + 0.200,
-            gutterWallMat, `${g.name} — ผนังปิดหัวรางด้านเหนือ (หนา 200 มม.)`
+            gutterWallMat, `${g.name} — ผนังปิดหัวรางด้านเหนือ (หนา 200 มม.)`,
+            'gt:north', 'wall'
           );
           // Closed South Tail End-Wall (200 mm thick at Z = 29.010..29.210 m)
           addGutterBox(
             gutterB91Group, g.xIn1 - 0.350, g.xIn2 + 0.350, -1.200, -0.050, Z_END - 0.200, Z_END,
-            gutterWallMat, `${g.name} — ผนังปิดท้ายรางด้านใต้ (หนา 200 มม., SFL. -0.90 ม.)`
+            gutterWallMat, `${g.name} — ผนังปิดท้ายรางด้านใต้ (หนา 200 มม., SFL. -0.90 ม.)`,
+            'gt:south', 'wall'
           );
         });
 
@@ -7292,6 +7397,7 @@
         setMatConcrete(wwtbSlabMat,   concreteMode, concreteFooting, T.wwtbSlab,   B.footing, ORIG_MAT_PROPS.wwtbSlab);
         setMatConcrete(wwtbBeamMat,   concreteMode, concreteFooting, T.wwtbBeam,   B.footing, ORIG_MAT_PROPS.wwtbBeam);
         setMatConcrete(wwtbHopperMat, concreteMode, concreteFooting, T.wwtbHopper, B.footing, ORIG_MAT_PROPS.wwtbHopper);
+        if (typeof refreshWwtbHighlight === 'function') refreshWwtbHighlight();
         setMatConcrete(sump1bWallMat, concreteMode, concreteForm,    T.wwtbWall,   B.form,    ORIG_MAT_PROPS.sump1bWall);
         setMatConcrete(sump1bSlabMat, concreteMode, concreteFooting, T.wwtbSlab,   B.footing, ORIG_MAT_PROPS.sump1bSlab);
         setMatConcrete(sump1bBeamMat, concreteMode, concreteFooting, T.wwtbBeam,   B.footing, ORIG_MAT_PROPS.sump1bBeam);
@@ -7307,12 +7413,14 @@
         if (wwta2XrayCb && wwta2XrayCb.checked) {
           [wwta2WallMat, wwta2SlabMat, wwta2BeamMat].forEach((m) => { m.transparent = true; m.opacity = 0.44; m.depthWrite = false; m.needsUpdate = true; });
         }
+        if (typeof refreshWwta2Highlight === 'function') refreshWwta2Highlight();
         setMatConcrete(gutterWallMat, concreteMode, concreteForm,    T.wwtbWall,   B.form,    ORIG_MAT_PROPS.gutterWall);
         setMatConcrete(gutterSlabMat, concreteMode, concreteFooting, T.wwtbSlab,   B.footing, ORIG_MAT_PROPS.gutterSlab);
         const gutterXrayCb = document.getElementById('toggle-gutter-xray');
         if (gutterXrayCb && gutterXrayCb.checked) {
           [gutterWallMat, gutterSlabMat].forEach((m) => { m.transparent = true; m.opacity = 0.44; m.depthWrite = false; m.needsUpdate = true; });
         }
+        if (typeof refreshGutterHighlight === 'function') refreshGutterHighlight();
 
         setMatConcrete(fl1SlabHighMat, concreteMode, concreteSlab, T.fl1High, B.slab,        ORIG_MAT_PROPS.fl1High);
         setMatConcrete(fl1SlabLowMat,  concreteMode, concreteSlab, T.fl1Low,  B.slab * 1.1,  ORIG_MAT_PROPS.fl1Low);
@@ -7595,8 +7703,26 @@
         refreshLiftWallHighlight();
         refreshSlabHighlight();
         refreshRampHighlight();
+        if (typeof refreshWwtbHighlight === 'function') refreshWwtbHighlight();
+        if (typeof refreshWwta2Highlight === 'function') refreshWwta2Highlight();
+        if (typeof refreshGutterHighlight === 'function') refreshGutterHighlight();
+        // Hide unassigned Tower typical floors (FL7-FL40) automatically in Presentation Mode
+        if (typeof fl7to40Group !== 'undefined') {
+          const cbStruct = document.getElementById('toggle-disc-struct');
+          const cbFl7 = document.getElementById('toggle-fl7to40');
+          const discOn = cbStruct ? cbStruct.checked : true;
+          const fl7On = cbFl7 ? cbFl7.checked : true;
+          if (isProgressActive() && hideUnassigned) {
+            fl7to40Group.visible = false;
+          } else {
+            fl7to40Group.visible = discOn && fl7On;
+          }
+        }
         rebuildRebarDowels();
         rebuildDynamicTypeLabels();
+        renderProgressFloatLegend();
+        updateProgressBadge();
+      }
 
       // =========================================================================
       // MASTER DISCIPLINE SHOW/HIDE TOGGLES (Structural / Architectural / MEP)
@@ -7632,7 +7758,7 @@
         fl5Group.visible        = visible && isChecked('toggle-fl5');
         fl5gGroup.visible       = visible && isChecked('toggle-fl5g');
         fl6Group.visible        = visible && isChecked('toggle-fl6');
-        fl7to40Group.visible    = visible && isChecked('toggle-fl7to40');
+        fl7to40Group.visible    = visible && isChecked('toggle-fl7to40') && !(typeof isProgressActive === 'function' && isProgressActive() && hideUnassigned);
           sump1bGroup.visible     = visible && isChecked('toggle-sump1b');
           wwta2Group.visible      = visible && isChecked('toggle-wwta2');
           gutterB91Group.visible  = visible && isChecked('toggle-gutter');
@@ -8612,10 +8738,6 @@
         });
       })();
 
-        renderProgressFloatLegend();
-        updateProgressBadge();
-      }
-
       function applyVisualStyles() {
         itemRecords.forEach((rec) => {
           const fKey = `f:${rec.data.id}`;
@@ -8835,6 +8957,215 @@
             sr.mesh.material.opacity = concreteMode ? 1.0 : baseMat.opacity;
             sr.mesh.material.depthWrite = concreteMode || baseMat.opacity >= 0.9;
           }
+        });
+        if (typeof refreshWwta2Highlight === 'function') refreshWwta2Highlight();
+      }
+
+      function refreshWwtbHighlight() {
+        const T = concreteBundle.tints;
+        const B = concreteBundle.bumps;
+        const xrayCb = document.getElementById('toggle-wwtb-xray');
+        const xray = !!(xrayCb && xrayCb.checked);
+        const progActive = isProgressActive();
+        let anyVisible = false;
+
+        wwtbPartRecords.forEach((rec) => {
+          const isHidden = isElementHiddenByTreeOrProgress(rec.key);
+          const grp = getProgressGroupFor(rec.key);
+          if (!isHidden) anyVisible = true;
+          const isDoneConc = progActive && isConcreteProgressGroup(grp);
+          const useConcrete = isDoneConc || (concreteMode && !(progActive && grp));
+
+          rec.meshes.forEach((mesh) => {
+            mesh.visible = !isHidden;
+            const m = mesh.material;
+            const texSet = rec.kind === 'wall' ? concreteForm : concreteFooting;
+            const tintHex = rec.kind === 'wall' ? T.wwtbWall : (rec.kind === 'beam' ? T.wwtbBeam : (rec.kind === 'hopper' ? T.wwtbHopper : T.wwtbSlab));
+            const bumpBase = rec.kind === 'wall' ? B.form : B.footing;
+            const origProp = rec.kind === 'wall' ? ORIG_MAT_PROPS.wwtbWall : (rec.kind === 'beam' ? ORIG_MAT_PROPS.wwtbBeam : (rec.kind === 'hopper' ? ORIG_MAT_PROPS.wwtbHopper : ORIG_MAT_PROPS.wwtbSlab));
+            const baseOp = origProp && origProp.opacity != null ? origProp.opacity : 0.90;
+            const origCol = origProp && origProp.color != null ? origProp.color : 0x0f766e;
+
+            const wantMap = useConcrete ? texSet.map : null;
+            const wantBump = useConcrete ? texSet.bumpMap : null;
+            const wantRough = useConcrete ? texSet.roughnessMap : null;
+            if (m.map !== wantMap || m.bumpMap !== wantBump || m.roughnessMap !== wantRough) {
+              m.map = wantMap;
+              m.bumpMap = wantBump;
+              m.roughnessMap = wantRough;
+              m.bumpScale = wantBump ? bumpBase : 0;
+              m.roughness = wantRough ? 1.0 : (origProp && origProp.roughness != null ? origProp.roughness : 0.86);
+              m.metalness = wantRough ? 0.03 : 0.04;
+              m.envMapIntensity = wantRough ? 0.85 : 1.0;
+              m.needsUpdate = true;
+            }
+
+            if (progActive) {
+              if (grp) {
+                m.color.setHex(isDoneConc ? tintHex : hexStrToInt(grp.color));
+                m.transparent = xray;
+                m.opacity = xray ? 0.48 : 1.0;
+                m.depthWrite = !xray;
+              } else {
+                m.color.setHex(0x94a3b8);
+                m.transparent = true;
+                m.opacity = 0.14;
+                m.depthWrite = false;
+              }
+            } else {
+              m.color.setHex(concreteMode ? tintHex : origCol);
+              m.transparent = xray || !concreteMode;
+              m.opacity = xray ? (rec.kind === 'hopper' ? 0.62 : 0.48) : (concreteMode ? 1.0 : baseOp);
+              m.depthWrite = !xray && (concreteMode || baseOp >= 0.9);
+            }
+          });
+          rec.edgeMeshes.forEach((em) => { em.visible = !isHidden; });
+        });
+
+        const cbWater = document.getElementById('toggle-water');
+        if (typeof wwtbWaterGroup !== 'undefined') {
+          const wantWater = !cbWater || cbWater.checked;
+          wwtbWaterGroup.visible = wantWater && (!progActive || !hideUnassigned || anyVisible);
+        }
+      }
+
+      function refreshWwta2Highlight() {
+        const T = concreteBundle.tints;
+        const B = concreteBundle.bumps;
+        const xrayCb = document.getElementById('toggle-wwta2-xray');
+        const xray = !!(xrayCb && xrayCb.checked);
+        const progActive = isProgressActive();
+        let anyVisible = false;
+
+        wwta2PartRecords.forEach((rec) => {
+          const isHidden = isElementHiddenByTreeOrProgress(rec.key);
+          const grp = getProgressGroupFor(rec.key);
+          rec.mesh.visible = !isHidden;
+          if (rec.edgeMesh) rec.edgeMesh.visible = !isHidden;
+          if (rec.extraMeshes && rec.extraMeshes.length) {
+            rec.extraMeshes.forEach((em) => { em.visible = !isHidden; });
+          }
+          if (!isHidden) anyVisible = true;
+
+          const m = rec.mesh.material;
+          const texSet = rec.kind === 'wall' ? concreteForm : concreteFooting;
+          const tintHex = rec.kind === 'wall' ? T.wwtbWall : (rec.kind === 'beam' ? T.wwtbBeam : T.wwtbSlab);
+          const bumpBase = rec.kind === 'wall' ? B.form : B.footing;
+          const origProp = rec.kind === 'wall' ? ORIG_MAT_PROPS.wwta2Wall : (rec.kind === 'beam' ? ORIG_MAT_PROPS.wwta2Beam : ORIG_MAT_PROPS.wwta2Slab);
+          const baseOp = origProp && origProp.opacity != null ? origProp.opacity : 0.92;
+          const origCol = origProp && origProp.color != null ? origProp.color : (rec.kind === 'wall' ? 0x0891b2 : (rec.kind === 'beam' ? 0x155e75 : 0x0e7490));
+
+          const isDoneConc = progActive && isConcreteProgressGroup(grp);
+          const useConcrete = isDoneConc || (concreteMode && !(progActive && grp));
+          const wantMap = useConcrete ? texSet.map : null;
+          const wantBump = useConcrete ? texSet.bumpMap : null;
+          const wantRough = useConcrete ? texSet.roughnessMap : null;
+
+          if (m.map !== wantMap || m.bumpMap !== wantBump || m.roughnessMap !== wantRough) {
+            m.map = wantMap;
+            m.bumpMap = wantBump;
+            m.roughnessMap = wantRough;
+            m.bumpScale = wantBump ? bumpBase : 0;
+            m.roughness = wantRough ? 1.0 : (origProp && origProp.roughness != null ? origProp.roughness : 0.86);
+            m.metalness = wantRough ? 0.03 : 0.04;
+            m.envMapIntensity = wantRough ? 0.85 : 1.0;
+            m.needsUpdate = true;
+          }
+
+          if (progActive) {
+            if (grp) {
+              m.color.setHex(isDoneConc ? tintHex : hexStrToInt(grp.color));
+              m.transparent = xray;
+              m.opacity = xray ? 0.44 : 1.0;
+              m.depthWrite = !xray;
+            } else {
+              m.color.setHex(0x94a3b8);
+              m.transparent = true;
+              m.opacity = 0.14;
+              m.depthWrite = false;
+            }
+          } else {
+            m.color.setHex(concreteMode ? tintHex : origCol);
+            m.transparent = xray || !concreteMode;
+            m.opacity = xray ? 0.44 : (concreteMode ? 1.0 : baseOp);
+            m.depthWrite = !xray && (concreteMode || baseOp >= 0.9);
+          }
+        });
+
+        const cbPiles = document.getElementById('toggle-wwta2-piles');
+        const cbWater = document.getElementById('toggle-wwta2-water');
+        if (typeof wwta2PileGroup !== 'undefined') {
+          const wantPiles = !cbPiles || cbPiles.checked;
+          wwta2PileGroup.visible = wantPiles && (!progActive || !hideUnassigned || anyVisible);
+        }
+        if (typeof wwta2WaterGroup !== 'undefined') {
+          const wantWater = !cbWater || cbWater.checked;
+          wwta2WaterGroup.visible = wantWater && (!progActive || !hideUnassigned || anyVisible);
+        }
+      }
+
+      function refreshGutterHighlight() {
+        const T = concreteBundle.tints;
+        const B = concreteBundle.bumps;
+        const xrayCb = document.getElementById('toggle-gutter-xray');
+        const xray = !!(xrayCb && xrayCb.checked);
+        const covCb = document.getElementById('toggle-gutter-covers');
+        const showCovers = !covCb || covCb.checked;
+        const progActive = isProgressActive();
+
+        gutterPartRecords.forEach((rec) => {
+          const isHidden = isElementHiddenByTreeOrProgress(rec.key);
+          const grp = getProgressGroupFor(rec.key);
+          const isDoneConc = progActive && isConcreteProgressGroup(grp);
+          const useConcrete = isDoneConc || (concreteMode && !(progActive && grp));
+
+          rec.meshes.forEach((mesh) => {
+            mesh.visible = !isHidden;
+            const kind = (mesh.userData && mesh.userData.gutterKind) || 'wall';
+            const m = mesh.material;
+            const texSet = kind === 'wall' ? concreteForm : concreteFooting;
+            const tintHex = kind === 'wall' ? T.wwtbWall : T.wwtbSlab;
+            const bumpBase = kind === 'wall' ? B.form : B.footing;
+            const origProp = kind === 'wall' ? ORIG_MAT_PROPS.gutterWall : ORIG_MAT_PROPS.gutterSlab;
+            const baseOp = origProp && origProp.opacity != null ? origProp.opacity : (kind === 'wall' ? 0.90 : 0.92);
+            const origCol = origProp && origProp.color != null ? origProp.color : (kind === 'wall' ? 0x2563eb : 0x1d4ed8);
+
+            const wantMap = useConcrete ? texSet.map : null;
+            const wantBump = useConcrete ? texSet.bumpMap : null;
+            const wantRough = useConcrete ? texSet.roughnessMap : null;
+            if (m.map !== wantMap || m.bumpMap !== wantBump || m.roughnessMap !== wantRough) {
+              m.map = wantMap;
+              m.bumpMap = wantBump;
+              m.roughnessMap = wantRough;
+              m.bumpScale = wantBump ? bumpBase : 0;
+              m.roughness = wantRough ? 1.0 : (origProp && origProp.roughness != null ? origProp.roughness : 0.86);
+              m.metalness = wantRough ? 0.03 : 0.04;
+              m.envMapIntensity = wantRough ? 0.85 : 1.0;
+              m.needsUpdate = true;
+            }
+
+            if (progActive) {
+              if (grp) {
+                m.color.setHex(isDoneConc ? tintHex : hexStrToInt(grp.color));
+                m.transparent = xray;
+                m.opacity = xray ? 0.44 : 1.0;
+                m.depthWrite = !xray;
+              } else {
+                m.color.setHex(0x94a3b8);
+                m.transparent = true;
+                m.opacity = 0.14;
+                m.depthWrite = false;
+              }
+            } else {
+              m.color.setHex(concreteMode ? tintHex : origCol);
+              m.transparent = xray || !concreteMode;
+              m.opacity = xray ? 0.44 : (concreteMode ? 1.0 : baseOp);
+              m.depthWrite = !xray && (concreteMode || baseOp >= 0.9);
+            }
+          });
+          rec.edgeMeshes.forEach((em) => { em.visible = !isHidden; });
+          rec.frameMeshes.forEach((fm) => { fm.visible = !isHidden; });
+          rec.coverMeshes.forEach((cm) => { cm.visible = !isHidden && showCovers; });
         });
       }
 
@@ -9974,6 +10305,21 @@
           const vis = rm.parent === p3cdGroup ? p3cdGroup.visible : (rm.parent === p3Group ? p3Group.visible : (rm.parent === p2Group ? p2Group.visible : (rm.parent === pmGroup ? pmGroup.visible : fl1Group.visible)));
           if (rm.visible && vis) candidates.push(rm);
         }
+        if (slabGroup.visible) {
+          for (let i = 0; i < pickableWwtb.length; i++) {
+            if (pickableWwtb[i].visible) candidates.push(pickableWwtb[i]);
+          }
+        }
+        if (wwta2Group.visible) {
+          for (let i = 0; i < pickableWwta2.length; i++) {
+            if (pickableWwta2[i].visible) candidates.push(pickableWwta2[i]);
+          }
+        }
+        if (gutterB91Group.visible) {
+          for (let i = 0; i < pickableGutter.length; i++) {
+            if (pickableGutter[i].visible) candidates.push(pickableGutter[i]);
+          }
+        }
         const hits = raycaster.intersectObjects(candidates, false);
         if (!hits.length) return null;
         let chosen = hits[0];
@@ -9988,6 +10334,9 @@
         if (ud.beam) return { type: 'beam', beam: ud.beam };
         if (ud.rampId != null) return { type: 'ramp', rampId: ud.rampId };
         if (ud.slabId != null) return { type: 'slab', slabId: ud.slabId };
+        if (ud.wwtbKey) return { type: 'wwtb', key: ud.wwtbKey };
+        if (ud.gutterKey) return { type: 'gutter', key: ud.gutterKey };
+        if (ud.wwta2Key) return { type: 'wwta2', key: ud.wwta2Key };
         if (ud.foundationId != null) return { type: 'foundation', id: ud.foundationId };
         return null;
       }
@@ -10433,6 +10782,39 @@
             tooltip.style.opacity = '1';
             return;
           }
+        } else if (hit && hit.type === 'wwtb') {
+          const wb = wwtbPartMap.get(hit.key);
+          if (wb) {
+            dom.style.cursor = 'pointer';
+            document.getElementById('tt-title').textContent = wb.title;
+            document.getElementById('tt-sub').textContent = `บ่อบำบัดภายใน WWTB-1 • ${wb.sub}`;
+            tooltip.style.left = Math.min(window.innerWidth - 280, clientX + 14) + 'px';
+            tooltip.style.top = Math.max(12, clientY - 46) + 'px';
+            tooltip.style.opacity = '1';
+            return;
+          }
+        } else if (hit && hit.type === 'gutter') {
+          const gr = gutterPartMap.get(hit.key);
+          if (gr) {
+            dom.style.cursor = 'pointer';
+            document.getElementById('tt-title').textContent = gr.title;
+            document.getElementById('tt-sub').textContent = `${gr.grid} • ${gr.sub}`;
+            tooltip.style.left = Math.min(window.innerWidth - 280, clientX + 14) + 'px';
+            tooltip.style.top = Math.max(12, clientY - 46) + 'px';
+            tooltip.style.opacity = '1';
+            return;
+          }
+        } else if (hit && hit.type === 'wwta2') {
+          const wr = wwta2PartRecords.find((item) => item.key === hit.key);
+          if (wr) {
+            dom.style.cursor = 'pointer';
+            document.getElementById('tt-title').textContent = wr.title;
+            document.getElementById('tt-sub').textContent = `บ่อบำบัดภายนอก WWTA-2 • ${wr.sub}`;
+            tooltip.style.left = Math.min(window.innerWidth - 280, clientX + 14) + 'px';
+            tooltip.style.top = Math.max(12, clientY - 46) + 'px';
+            tooltip.style.opacity = '1';
+            return;
+          }
         } else if (hit && hit.type === 'foundation') {
           const f = FOUNDATIONS.find((item) => item.id === hit.id);
           if (f) {
@@ -10463,6 +10845,9 @@
             else if (hit.type === 'beam') key = `b:${hit.beam.beamId}`;
             else if (hit.type === 'ramp') key = `r:${hit.rampId}`;
             else if (hit.type === 'slab') key = `s:${hit.slabId}`;
+            else if (hit.type === 'wwtb') key = hit.key;
+            else if (hit.type === 'gutter') key = hit.key;
+            else if (hit.type === 'wwta2') key = hit.key;
             else if (hit.type === 'foundation') key = `f:${hit.id}`;
             if (key) toggleElementGroupAssignment(key, paintGroupId);
           }
@@ -10627,6 +11012,7 @@
         wwtbSlabMat.opacity = xray ? 0.52 : 0.92;
         wwtbBeamMat.opacity = xray ? 0.54 : 0.90;
         wwtbHopperMat.opacity = xray ? 0.62 : 0.88;
+        refreshWwtbHighlight();
       });
       const cbSump1b = document.getElementById('toggle-sump1b');
       if (cbSump1b) {
@@ -10670,12 +11056,13 @@
             m.depthWrite = !xray;
             m.needsUpdate = true;
           });
+          refreshWwta2Highlight();
         });
       }
       const cbGutter = document.getElementById('toggle-gutter');
       if (cbGutter) cbGutter.addEventListener('change', (e) => { gutterB91Group.visible = e.target.checked; });
       const cbGutterCovers = document.getElementById('toggle-gutter-covers');
-      if (cbGutterCovers) cbGutterCovers.addEventListener('change', (e) => { gutterCoversGroup.visible = e.target.checked; });
+      if (cbGutterCovers) cbGutterCovers.addEventListener('change', (e) => { gutterCoversGroup.visible = e.target.checked; refreshGutterHighlight(); });
       const cbGutterXray = document.getElementById('toggle-gutter-xray');
       if (cbGutterXray) {
         cbGutterXray.addEventListener('change', (e) => {
@@ -10686,6 +11073,7 @@
             m.depthWrite = !xray;
             m.needsUpdate = true;
           });
+          refreshGutterHighlight();
         });
       }
       const FLOOR_CASCADE_STACK = [
@@ -12571,6 +12959,88 @@
             focus: () => selectSlab(s.slabId, true)
           };
         }
+        if (prefix === 'wb') {
+          const wb = wwtbPartMap.get(key);
+          if (!wb) return null;
+          const catMap = {
+            wall: { cat: 'wwt_wall', catLabel: 'ผนังบ่อบำบัด', type: 'ผนังบ่อบำบัด WWTB-1 (ภายใน)' },
+            slab: { cat: 'slab', catLabel: 'พื้น', type: 'พื้น/กรวยบ่อบำบัด WWTB-1' },
+            beam: { cat: 'beam', catLabel: 'คาน', type: 'คานใต้บ่อบำบัด WWTB-1' }
+          };
+          const cm = catMap[wb.cat] || catMap.wall;
+          return {
+            key, cat: cm.cat, catLabel: cm.catLabel,
+            type: cm.type,
+            title: wb.title,
+            grid: 'WWTB-1 (B3.1–B7.2 / BA.1–BD.1)',
+            sub: wb.sub,
+            focus: () => {
+              if (!wb.meshes.length) return;
+              const box = new THREE.Box3();
+              wb.meshes.forEach((m) => box.expandByObject(m));
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              const dist = Math.max(12, Math.max(size.x, size.y, size.z) * 1.15);
+              controls.target.copy(center);
+              camera.position.set(center.x + dist * 0.45, center.y + dist * 0.55, center.z + dist * 0.72);
+              controls.update();
+            }
+          };
+        }
+        if (prefix === 'gt') {
+          const gr = gutterPartMap.get(key);
+          if (!gr) return null;
+          return {
+            key, cat: 'slab', catLabel: 'ราง Gutter',
+            type: 'ราง Gutter (B9.1–B11)',
+            title: gr.title,
+            grid: gr.grid,
+            sub: gr.sub,
+            focus: () => {
+              if (!gr.meshes.length) return;
+              const box = new THREE.Box3();
+              gr.meshes.forEach((m) => box.expandByObject(m));
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              const dist = Math.max(14, Math.max(size.x, size.y, size.z) * 1.15);
+              controls.target.copy(center);
+              camera.position.set(center.x + dist * 0.45, center.y + dist * 0.55, center.z + dist * 0.72);
+              controls.update();
+            }
+          };
+        }
+        if (prefix === 'w2') {
+          const wr = wwta2PartRecords.find((item) => item.key === key);
+          if (!wr) return null;
+          const catMap = {
+            wall: { cat: 'wwt_wall', catLabel: 'ผนังบ่อบำบัด', type: 'ผนังบ่อบำบัด WWTA-2 (ภายนอก)' },
+            slab: { cat: 'slab', catLabel: 'พื้น', type: 'พื้นบ่อบำบัด WWTA-2 (ภายนอก)' },
+            beam: { cat: 'beam', catLabel: 'คาน', type: 'คาน/คันหิน WWTA-2 (ภายนอก)' }
+          };
+          const cm = catMap[wr.cat] || catMap.slab;
+          return {
+            key, cat: cm.cat, catLabel: cm.catLabel,
+            type: cm.type,
+            title: wr.title,
+            grid: 'WWTA-2 (GL.B3.1–B9.1+0.80)',
+            sub: wr.sub,
+            focus: () => {
+              const box = new THREE.Box3().setFromObject(wr.mesh);
+              const center = new THREE.Vector3();
+              const size = new THREE.Vector3();
+              box.getCenter(center);
+              box.getSize(size);
+              const dist = Math.max(12, Math.max(size.x, size.y, size.z) * 1.1);
+              controls.target.copy(center);
+              camera.position.set(center.x + dist * 0.45, center.y + dist * 0.55, center.z + dist * 0.75);
+              controls.update();
+            }
+          };
+        }
         return null;
       }
 
@@ -12612,6 +13082,18 @@
         });
         fl1RampRecords.forEach((rr) => {
           const m = getElementMeta(`r:${rr.data.rampId}`);
+          if (m) list.push(m);
+        });
+        wwtbPartRecords.forEach((wb) => {
+          const m = getElementMeta(wb.key);
+          if (m) list.push(m);
+        });
+        wwta2PartRecords.forEach((wr) => {
+          const m = getElementMeta(wr.key);
+          if (m) list.push(m);
+        });
+        gutterPartRecords.forEach((gr) => {
+          const m = getElementMeta(gr.key);
           if (m) list.push(m);
         });
         return list;
@@ -12839,6 +13321,15 @@
         } else if (prefix === 'r') {
           const rr = fl1RampRecords.find((r) => r.data.rampId === idNum);
           if (rr) { meshes.push(rr.mesh); label = rr.data.mark; }
+        } else if (prefix === 'wb') {
+          const wb = wwtbPartMap.get(key);
+          if (wb) { wb.meshes.forEach((m) => meshes.push(m)); label = wb.title; }
+        } else if (prefix === 'gt') {
+          const gr = gutterPartMap.get(key);
+          if (gr) { gr.meshes.forEach((m) => meshes.push(m)); label = gr.title; }
+        } else if (prefix === 'w2') {
+          const wr = wwta2PartRecords.find((item) => item.key === key);
+          if (wr) { meshes.push(wr.mesh); label = wr.title; }
         }
         return { meshes, label };
       }
@@ -12942,6 +13433,7 @@
 
         // Group by cat + type (e.g., beam:BG-19, column:CPB-3, foundation:F4A(D100))
         const catOrder = [
+          { cat: 'wwt_wall', label: 'ผนังบ่อบำบัด (WWTA-2 ภายนอก / WWTB-1 ภายใน)', badgeCls: 'bg-cyan-600/15 text-cyan-800' },
           { cat: 'slab', label: 'พื้น & ทางลาดทุกชั้น (Slabs & Ramps)', badgeCls: 'bg-teal-600/15 text-teal-800' },
           { cat: 'beam', label: 'คานทุกชั้น & Transfer (Beams)', badgeCls: 'bg-indigo-600/15 text-indigo-800' },
           { cat: 'column', label: appMode === 'present' ? 'โครงสร้างเสา & ผนังลิฟต์ (แยกตามระดับชั้น)' : 'โครงสร้างเสา (Columns)', badgeCls: 'bg-sky-600/15 text-sky-800' },
@@ -13185,7 +13677,7 @@
         }));
         const groupStatMap = new Map(groupStats.map((gs) => [gs.id, gs]));
 
-        const CAT_ORDER = ['ฐานราก', 'เสา', 'ผนังลิฟต์', 'คาน', 'พื้น', 'ทางลาด'];
+        const CAT_ORDER = ['ฐานราก', 'เสา', 'ผนังลิฟต์', 'ผนังบ่อบำบัด', 'คาน', 'พื้น', 'ทางลาด', 'ราง Gutter'];
         const catMap = new Map();
         let totalCount = 0;
         let totalVol = 0;
@@ -13329,15 +13821,19 @@
           const nF = metas.filter((m) => m.catLabel === 'ฐานราก').length;
           const nC = metas.filter((m) => m.catLabel === 'เสา').length;
           const nL = metas.filter((m) => m.catLabel === 'ผนังลิฟต์').length;
+          const nW = metas.filter((m) => m.catLabel === 'ผนังบ่อบำบัด').length;
           const nB = metas.filter((m) => m.catLabel === 'คาน').length;
           const nS = metas.filter((m) => m.catLabel === 'พื้น' || m.catLabel === 'ทางลาด').length;
+          const nG = metas.filter((m) => m.catLabel === 'ราง Gutter').length;
           const grpVol = memberKeys.reduce((acc, k) => acc + computeElementVolume(k), 0);
           const countParts = [];
           if (nF) countParts.push(`ฐานราก ${nF}`);
           if (nC) countParts.push(`เสา ${nC}`);
           if (nL) countParts.push(`ลิฟต์ ${nL}`);
+          if (nW) countParts.push(`ผนังบ่อ ${nW}`);
           if (nB) countParts.push(`คาน ${nB}`);
           if (nS) countParts.push(`พื้น/ลาด ${nS}`);
+          if (nG) countParts.push(`Gutter ${nG}`);
           const countSummaryText = countParts.length ? countParts.join(' • ') : 'ยังไม่มีรายการ';
           const isOpen = expandedProgGroups.has(grp.id);
           const isDefault = DEFAULT_PROGRESS_GROUPS.some((d) => d.id === grp.id);
