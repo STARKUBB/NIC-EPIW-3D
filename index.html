@@ -2281,6 +2281,9 @@
         <span class="w-4 h-4 rounded bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center">4</span>
         <span>Molotov</span>
       </button>
+      <div id="wt-chicken-badge" class="ml-1 pl-2.5 border-l border-white/15 flex items-center gap-1 text-xs font-bold text-amber-300" title="จำนวนไก่ที่ระเบิดไปแล้ว">
+        <span>🐔</span><span id="wt-chicken-kills">0</span>
+      </div>
     </div>
     <div id="wt-hotbar-hint" class="px-2.5 py-0.5 rounded-full bg-slate-900/70 text-[10px] text-slate-200/90 border border-white/10 backdrop-blur">
       เลื่อนลูกกลิ้งเมาส์ / กด 1–4 เปลี่ยนอุปกรณ์ • คลิกซ้าย (หรือกด F) เพื่อใช้งาน
@@ -11538,6 +11541,33 @@
               fGain.gain.linearRampToValueAtTime(0.001, now + fDur);
               fSrc.connect(fFilt).connect(fGain).connect(ctx.destination);
               fSrc.start(now);
+              return;
+            }
+            if (kind === 'chicken_pop') {
+              // Quick comedic chicken squawk + feather pop
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(620, now);
+              osc.frequency.exponentialRampToValueAtTime(1180, now + 0.055);
+              osc.frequency.exponentialRampToValueAtTime(420, now + 0.14);
+              g.gain.setValueAtTime(0.16, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+              osc.connect(g).connect(ctx.destination);
+              osc.start(now); osc.stop(now + 0.16);
+
+              const pLen = Math.floor(ctx.sampleRate * 0.16);
+              const pBuf = ctx.createBuffer(1, pLen, ctx.sampleRate);
+              const pd = pBuf.getChannelData(0);
+              for (let i = 0; i < pLen; i++) pd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.032));
+              const pSrc = ctx.createBufferSource(); pSrc.buffer = pBuf;
+              const pFilt = ctx.createBiquadFilter();
+              pFilt.type = 'lowpass'; pFilt.frequency.value = 950;
+              const pGain = ctx.createGain();
+              pGain.gain.setValueAtTime(0.30, now + 0.02);
+              pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+              pSrc.connect(pFilt).connect(pGain).connect(ctx.destination);
+              pSrc.start(now + 0.02);
             }
           } catch (_) {}
         }
@@ -11548,6 +11578,386 @@
         const wtMolotovProjectiles = [];
         const wtFireZones = [];
         const WT_MAX_DECALS = 42;
+
+        // =========================================================================
+        // WALKTHROUGH RANDOM ROAMING CHICKENS + EXPLODE & RESPAWN SYSTEM
+        // =========================================================================
+        const wtChickenGroup = new THREE.Group();
+        wtChickenGroup.visible = false;
+        scene.add(wtChickenGroup);
+        const wtChickens = [];
+        const wtChickenRespawnQueue = [];
+        const WT_MAX_CHICKENS = 14;
+        let wtChickenKills = 0;
+
+        const chkFeatherGeo = new THREE.PlaneGeometry(0.085, 0.036);
+        const chkBodyGeo = new THREE.SphereGeometry(0.145, 10, 8);
+        const chkHeadGeo = new THREE.SphereGeometry(0.075, 10, 8);
+        const chkWingGeo = new THREE.BoxGeometry(0.045, 0.11, 0.16);
+        const chkTailGeo = new THREE.ConeGeometry(0.065, 0.14, 6);
+        const chkBeakGeo = new THREE.ConeGeometry(0.024, 0.065, 6);
+        const chkCombGeo = new THREE.BoxGeometry(0.018, 0.045, 0.065);
+        const chkLegGeo = new THREE.CylinderGeometry(0.011, 0.010, 0.13, 6);
+        const chkFootGeo = new THREE.BoxGeometry(0.045, 0.014, 0.065);
+        const chkEyeGeo = new THREE.SphereGeometry(0.012, 6, 6);
+
+        const chkMatWhite = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.85, metalness: 0.0 });
+        const chkMatCream = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.86, metalness: 0.0 });
+        const chkMatBrown = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.88, metalness: 0.0 });
+        const chkMatRed = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.55, metalness: 0.0 });
+        const chkMatBeak = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.50, metalness: 0.0 });
+        const chkMatEye = new THREE.MeshBasicMaterial({ color: 0x09090b });
+        const chkBodyPalette = [chkMatWhite, chkMatWhite, chkMatCream, chkMatBrown];
+
+        function createChickenMesh() {
+          const root = new THREE.Group();
+          const bodyMat = chkBodyPalette[Math.floor(Math.random() * chkBodyPalette.length)];
+          const sc = 0.92 + Math.random() * 0.22;
+
+          const body = new THREE.Mesh(chkBodyGeo, bodyMat);
+          body.scale.set(0.95, 0.92, 1.32);
+          body.position.set(0, 0.22, 0);
+          root.add(body);
+
+          const tail = new THREE.Mesh(chkTailGeo, bodyMat);
+          tail.position.set(0, 0.29, -0.17);
+          tail.rotation.x = -0.68;
+          root.add(tail);
+
+          const wingL = new THREE.Mesh(chkWingGeo, bodyMat);
+          wingL.position.set(-0.145, 0.23, -0.01);
+          root.add(wingL);
+          const wingR = new THREE.Mesh(chkWingGeo, bodyMat);
+          wingR.position.set(0.145, 0.23, -0.01);
+          root.add(wingR);
+
+          const headGrp = new THREE.Group();
+          headGrp.position.set(0, 0.34, 0.14);
+          const head = new THREE.Mesh(chkHeadGeo, bodyMat);
+          headGrp.add(head);
+          const comb = new THREE.Mesh(chkCombGeo, chkMatRed);
+          comb.position.set(0, 0.075, 0.005);
+          headGrp.add(comb);
+          const wattle = new THREE.Mesh(new THREE.SphereGeometry(0.020, 6, 6), chkMatRed);
+          wattle.position.set(0, -0.048, 0.045);
+          headGrp.add(wattle);
+          const beak = new THREE.Mesh(chkBeakGeo, chkMatBeak);
+          beak.rotation.x = Math.PI / 2;
+          beak.position.set(0, -0.005, 0.088);
+          headGrp.add(beak);
+          const eyeL = new THREE.Mesh(chkEyeGeo, chkMatEye);
+          eyeL.position.set(-0.056, 0.022, 0.042);
+          headGrp.add(eyeL);
+          const eyeR = new THREE.Mesh(chkEyeGeo, chkMatEye);
+          eyeR.position.set(0.056, 0.022, 0.042);
+          headGrp.add(eyeR);
+          root.add(headGrp);
+
+          const legL = new THREE.Group();
+          legL.position.set(-0.055, 0.13, 0.01);
+          const lShin = new THREE.Mesh(chkLegGeo, chkMatBeak);
+          lShin.position.y = -0.065;
+          legL.add(lShin);
+          const lFoot = new THREE.Mesh(chkFootGeo, chkMatBeak);
+          lFoot.position.set(0, -0.125, 0.018);
+          legL.add(lFoot);
+          root.add(legL);
+
+          const legR = new THREE.Group();
+          legR.position.set(0.055, 0.13, 0.01);
+          const rShin = new THREE.Mesh(chkLegGeo, chkMatBeak);
+          rShin.position.y = -0.065;
+          legR.add(rShin);
+          const rFoot = new THREE.Mesh(chkFootGeo, chkMatBeak);
+          rFoot.position.set(0, -0.125, 0.018);
+          legR.add(rFoot);
+          root.add(legR);
+
+          root.scale.set(sc, sc, sc);
+          root.userData = { headGrp, wingL, wingR, legL, legR, baseScale: sc, featherColor: bodyMat.color.getHex() };
+          return root;
+        }
+
+        function findChickenFloorY(x, z, startY) {
+          const floorMeshes = collectRayMeshes(FLOOR_GROUPS);
+          raycaster.set(new THREE.Vector3(x, startY, z), DOWN_VEC);
+          raycaster.near = 0.05;
+          raycaster.far = 22.0;
+          const hits = raycaster.intersectObjects(floorMeshes, false);
+          return hits.length > 0 ? hits[0].point.y : -0.05;
+        }
+
+        function spawnChicken(nearPlayer) {
+          let sx, sz, startY;
+          if (nearPlayer && wt.active) {
+            const ang = Math.random() * Math.PI * 2;
+            const rad = 5.5 + Math.random() * 20.0;
+            sx = wt.pos.x + Math.cos(ang) * rad;
+            sz = wt.pos.z + Math.sin(ang) * rad;
+            startY = wt.pos.y + 3.2;
+          } else {
+            // Random spot across Buildings A, B, C, D & central road
+            const zone = Math.random();
+            if (zone < 0.30) { // Building B & Road
+              sx = (Math.random() * 75) - CENTER_X;
+              sz = (Math.random() * 68 - 4) - CENTER_Z;
+            } else if (zone < 0.60) { // Building A
+              sx = (-6 + Math.random() * 88) - CENTER_X;
+              sz = (1 + Math.random() * 34) - CENTER_Z;
+            } else if (zone < 0.85) { // Building C
+              sx = (108 + Math.random() * 75) - CENTER_X;
+              sz = (Math.random() * 44) - CENTER_Z;
+            } else { // Building D
+              sx = (112 + Math.random() * 65) - CENTER_X;
+              sz = (44 + Math.random() * 36) - CENTER_Z;
+            }
+            startY = 12.0;
+          }
+          const sy = findChickenFloorY(sx, sz, startY);
+          const mesh = createChickenMesh();
+          mesh.position.set(sx, sy, sz);
+          const yaw = Math.random() * Math.PI * 2;
+          mesh.rotation.y = yaw;
+          wtChickenGroup.add(mesh);
+
+          const chk = {
+            mesh,
+            pos: new THREE.Vector3(sx, sy, sz),
+            yaw,
+            speed: 0.95 + Math.random() * 0.65,
+            state: Math.random() < 0.72 ? 'walk' : 'idle',
+            stateTimer: 1.5 + Math.random() * 3.2,
+            walkPhase: Math.random() * Math.PI * 2,
+            fleeTimer: 0,
+            spawnAnim: 0.01,
+            floorCheckAcc: Math.random() * 0.15
+          };
+          mesh.traverse((o) => { o.userData.chickenRef = chk; });
+          wtChickens.push(chk);
+          return chk;
+        }
+
+        function ensureWalkthroughChickens() {
+          wtChickenGroup.visible = true;
+          while (wtChickens.length + wtChickenRespawnQueue.length < WT_MAX_CHICKENS) {
+            spawnChicken(wtChickens.length < 9);
+          }
+        }
+
+        function scareNearbyChickens(origin, radius) {
+          for (let i = 0; i < wtChickens.length; i++) {
+            const c = wtChickens[i];
+            const dx = c.pos.x - origin.x;
+            const dz = c.pos.z - origin.z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < radius * radius) {
+              c.yaw = Math.atan2(dx, dz) + (Math.random() - 0.5) * 0.7;
+              c.state = 'walk';
+              c.fleeTimer = 2.6 + Math.random() * 1.4;
+              c.stateTimer = c.fleeTimer;
+            }
+          }
+        }
+
+        function explodeChicken(chk, cause) {
+          const idx = wtChickens.indexOf(chk);
+          if (idx === -1) return;
+          wtChickens.splice(idx, 1);
+          wtChickenGroup.remove(chk.mesh);
+
+          const center = chk.pos.clone().add(new THREE.Vector3(0, 0.25, 0));
+          playWtSfx('chicken_pop', true);
+          wtShakeAmt = Math.max(wtShakeAmt, 0.012);
+
+          // 24 fluttering feathers burst
+          const baseCol = chk.mesh.userData.featherColor || 0xfefce8;
+          for (let i = 0; i < 24; i++) {
+            const fCol = i % 5 === 0 ? 0xf59e0b : (i % 4 === 0 ? 0xdc2626 : baseCol);
+            const fMat = new THREE.MeshBasicMaterial({ color: fCol, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
+            const fm = new THREE.Mesh(chkFeatherGeo, fMat);
+            fm.position.copy(center);
+            fm.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 1.4 + Math.random() * 3.4;
+            const vel = new THREE.Vector3(Math.cos(ang) * spd, 1.8 + Math.random() * 3.0, Math.sin(ang) * spd);
+            wtFxGroup.add(fm);
+            wtParticles.push({
+              mesh: fm,
+              vel,
+              life: 1.15 + Math.random() * 0.85,
+              maxLife: 2.0,
+              grav: 2.2,
+              grow: 0,
+              flutter: true
+            });
+          }
+
+          // Pop puff cloud (+ fire embers if burned)
+          for (let i = 0; i < 10; i++) {
+            const isFire = cause === 'molotov';
+            const pMat = new THREE.MeshBasicMaterial({
+              color: isFire ? (i % 2 === 0 ? 0xff7b00 : 0xfef08a) : (i % 2 === 0 ? 0xffffff : 0xfde68a),
+              transparent: true, opacity: 0.78, depthWrite: false
+            });
+            const pm = new THREE.Mesh(dustGeo, pMat);
+            pm.position.copy(center);
+            const vel = new THREE.Vector3((Math.random() - 0.5) * 2.2, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2.2);
+            wtFxGroup.add(pm);
+            wtParticles.push({ mesh: pm, vel, life: 0.42 + Math.random() * 0.25, maxLife: 0.67, grav: -0.6, grow: 2.4 });
+          }
+
+          wtChickenKills++;
+          const killEl = document.getElementById('wt-chicken-kills');
+          if (killEl) killEl.textContent = String(wtChickenKills);
+
+          // Queue automatic random respawn after 2.2 - 3.8 seconds
+          wtChickenRespawnQueue.push(2.2 + Math.random() * 1.6);
+        }
+
+        function findChickenHit(maxDist, isMelee) {
+          if (!wtChickenGroup.visible || wtChickens.length === 0) return null;
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+          const origin = camera.position.clone();
+          raycaster.set(origin, dir);
+          raycaster.near = 0.08;
+          raycaster.far = maxDist;
+          const hits = raycaster.intersectObjects(wtChickenGroup.children, true);
+          if (hits.length > 0) {
+            const h = hits[0];
+            const chk = h.object && h.object.userData ? h.object.userData.chickenRef : null;
+            if (chk) return { chicken: chk, point: h.point.clone(), dist: h.distance };
+          }
+          if (isMelee) {
+            let best = null;
+            let bestDist = maxDist;
+            for (let i = 0; i < wtChickens.length; i++) {
+              const c = wtChickens[i];
+              const toC = c.pos.clone().add(new THREE.Vector3(0, 0.24, 0)).sub(origin);
+              const d = toC.length();
+              if (d < bestDist && toC.normalize().dot(dir) > 0.78) {
+                bestDist = d;
+                best = { chicken: c, point: c.pos.clone().add(new THREE.Vector3(0, 0.24, 0)), dist: d };
+              }
+            }
+            return best;
+          }
+          return null;
+        }
+
+        function updateChickens(dt, now) {
+          if (!wt.active || !wtChickenGroup.visible) return;
+
+          // Process respawn timers
+          for (let i = wtChickenRespawnQueue.length - 1; i >= 0; i--) {
+            wtChickenRespawnQueue[i] -= dt;
+            if (wtChickenRespawnQueue[i] <= 0) {
+              wtChickenRespawnQueue.splice(i, 1);
+              if (wtChickens.length < WT_MAX_CHICKENS) {
+                spawnChicken(Math.random() < 0.72);
+              }
+            }
+          }
+
+          const solidMeshes = collectRayMeshes(SOLID_GROUPS);
+          for (let i = wtChickens.length - 1; i >= 0; i--) {
+            const c = wtChickens[i];
+
+            // Pop-in spawn animation
+            if (c.spawnAnim < 1) {
+              c.spawnAnim = Math.min(1, c.spawnAnim + dt * 4.5);
+              const s = c.mesh.userData.baseScale * (0.2 + 0.8 * c.spawnAnim);
+              c.mesh.scale.set(s, s, s);
+            }
+
+            // Check if chicken is inside any active Molotov fire zone -> explode!
+            let burned = false;
+            for (let f = 0; f < wtFireZones.length; f++) {
+              const fz = wtFireZones[f];
+              if (c.pos.distanceToSquared(fz.origin) < 1.85 * 1.85) {
+                explodeChicken(c, 'molotov');
+                burned = true;
+                break;
+              }
+            }
+            if (burned) continue;
+
+            // Recycle chickens that wandered too far away (> 58 m) so buildings stay lively
+            const distPlayer = c.pos.distanceTo(wt.pos);
+            if (distPlayer > 58) {
+              wtChickenGroup.remove(c.mesh);
+              wtChickens.splice(i, 1);
+              spawnChicken(true);
+              continue;
+            }
+
+            c.stateTimer -= dt;
+            if (c.fleeTimer > 0) c.fleeTimer = Math.max(0, c.fleeTimer - dt);
+            if (c.stateTimer <= 0) {
+              if (c.state === 'walk' && Math.random() < 0.35) {
+                c.state = 'idle';
+                c.stateTimer = 1.0 + Math.random() * 2.2;
+              } else {
+                c.state = 'walk';
+                c.yaw += (Math.random() - 0.5) * 2.2;
+                c.stateTimer = 2.0 + Math.random() * 4.0;
+              }
+            }
+
+            const ud = c.mesh.userData;
+            if (c.state === 'walk') {
+              const curSpeed = c.fleeTimer > 0 ? 2.85 : c.speed;
+              const fx = Math.sin(c.yaw);
+              const fz = Math.cos(c.yaw);
+
+              // Obstacle check ahead
+              let blocked = false;
+              c.floorCheckAcc += dt;
+              if (c.floorCheckAcc >= 0.14) {
+                c.floorCheckAcc = 0;
+                raycaster.set(new THREE.Vector3(c.pos.x, c.pos.y + 0.25, c.pos.z), new THREE.Vector3(fx, 0, fz));
+                raycaster.near = 0.05;
+                raycaster.far = 0.62;
+                if (raycaster.intersectObjects(solidMeshes, false).length > 0) {
+                  blocked = true;
+                } else {
+                  const nextY = findChickenFloorY(c.pos.x + fx * 0.45, c.pos.z + fz * 0.45, c.pos.y + 1.2);
+                  if (Math.abs(nextY - c.pos.y) > 0.65) {
+                    blocked = true;
+                  } else {
+                    c.pos.y += (nextY - c.pos.y) * 0.45;
+                  }
+                }
+              }
+
+              if (blocked) {
+                c.yaw += Math.PI * (0.65 + Math.random() * 0.7);
+              } else {
+                c.pos.x += fx * curSpeed * dt;
+                c.pos.z += fz * curSpeed * dt;
+              }
+
+              c.walkPhase += dt * (c.fleeTimer > 0 ? 18.0 : 10.5);
+              ud.legL.rotation.x = Math.sin(c.walkPhase) * 0.55;
+              ud.legR.rotation.x = -Math.sin(c.walkPhase) * 0.55;
+              ud.headGrp.position.z = 0.14 + Math.sin(c.walkPhase * 2) * 0.018;
+              ud.headGrp.rotation.x = 0;
+              const flap = c.fleeTimer > 0 ? (0.35 + Math.abs(Math.sin(c.walkPhase * 1.4)) * 0.65) : 0.04;
+              ud.wingL.rotation.z = flap;
+              ud.wingR.rotation.z = -flap;
+              c.mesh.position.set(c.pos.x, c.pos.y + Math.abs(Math.sin(c.walkPhase)) * 0.025, c.pos.z);
+            } else {
+              // Idle pecking animation
+              ud.legL.rotation.x *= 0.85;
+              ud.legR.rotation.x *= 0.85;
+              ud.wingL.rotation.z *= 0.85;
+              ud.wingR.rotation.z *= 0.85;
+              const peck = Math.sin(now * 0.008 + i * 1.7) > 0.72 ? 0.55 : 0.0;
+              ud.headGrp.rotation.x += (peck - ud.headGrp.rotation.x) * 0.25;
+              c.mesh.position.copy(c.pos);
+            }
+            c.mesh.rotation.y = c.yaw;
+          }
+        }
         const molotovShardGeo = new THREE.TetrahedronGeometry(0.026, 0);
         const molotovFlameGeo = new THREE.ConeGeometry(0.22, 0.78, 7);
         const molotovPoolGeo = new THREE.CircleGeometry(1.35, 20);
@@ -11575,6 +11985,12 @@
 
         function detonateMolotov(point, normal) {
           playWtSfx('molotov_break', true);
+          for (let ci = wtChickens.length - 1; ci >= 0; ci--) {
+            if (wtChickens[ci].pos.distanceToSquared(point) < 2.2 * 2.2) {
+              explodeChicken(wtChickens[ci], 'molotov');
+            }
+          }
+          scareNearbyChickens(point, 14);
           wtShakeAmt = Math.max(wtShakeAmt, 0.018);
           const n = normal ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
 
@@ -11791,9 +12207,11 @@
           if (vis) {
             wtEquipTimer = 0.24;
             updateWtHotbarUI();
+            ensureWalkthroughChickens();
           } else {
             muzzleFlash.visible = false;
             muzzleLight.intensity = 0;
+            wtChickenGroup.visible = false;
           }
         }
 
@@ -11812,9 +12230,15 @@
             const muzzleWorld = new THREE.Vector3();
             pBarrel.getWorldPosition(muzzleWorld);
             const hit = performWtRaycast(140);
-            if (hit) {
+            const chkHit = findChickenHit(hit ? hit.dist : 140, false);
+            if (chkHit) {
+              spawnTracer(muzzleWorld, chkHit.point);
+              explodeChicken(chkHit.chicken, 'pistol');
+              scareNearbyChickens(chkHit.point, 12);
+            } else if (hit) {
               spawnTracer(muzzleWorld, hit.point);
               spawnImpactFx(hit.point, hit.normal, 'pistol');
+              scareNearbyChickens(hit.point, 10);
             } else {
               const farPt = camera.position.clone().add(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(75));
               spawnTracer(muzzleWorld, farPt);
@@ -11887,6 +12311,9 @@
               }
             }
           }
+
+          // Update roaming chickens & respawns
+          updateChickens(dt, now);
 
           // Update 5-second burning Molotov fire zones
           for (let i = wtFireZones.length - 1; i >= 0; i--) {
@@ -11966,6 +12393,12 @@
               continue;
             }
             pt.vel.y -= pt.grav * dt;
+            if (pt.flutter) {
+              pt.vel.multiplyScalar(1 - Math.min(0.9, dt * 1.9));
+              pt.mesh.position.x += Math.sin(now * 0.012 + i * 1.7) * dt * 0.45;
+              pt.mesh.rotation.x += dt * 4.5;
+              pt.mesh.rotation.y += dt * 5.2;
+            }
             pt.mesh.position.addScaledVector(pt.vel, dt);
             if (pt.grow > 0) {
               const s = 1 + (1 - pt.life / pt.maxLife) * pt.grow;
@@ -12029,11 +12462,18 @@
                 rotZ += -0.18 + u * 0.36;
                 if (!wtActionDidHit && u >= 0.65) {
                   wtActionDidHit = true;
+                  const chkHit = findChickenHit(3.8, true);
                   const hit = performWtRaycast(3.6);
-                  playWtSfx('hammer', !!hit);
-                  if (hit) {
-                    wtShakeAmt = 0.022;
-                    spawnImpactFx(hit.point, hit.normal, 'hammer');
+                  if (chkHit && (!hit || chkHit.dist <= hit.dist + 0.35)) {
+                    playWtSfx('hammer', true);
+                    explodeChicken(chkHit.chicken, 'hammer');
+                    scareNearbyChickens(chkHit.point, 9);
+                  } else {
+                    playWtSfx('hammer', !!hit);
+                    if (hit) {
+                      wtShakeAmt = 0.022;
+                      spawnImpactFx(hit.point, hit.normal, 'hammer');
+                    }
                   }
                 }
               } else {
@@ -12062,11 +12502,18 @@
                 tapeBladeGrp.scale.z = 2.4 + Math.sin(u * Math.PI) * 3.4;
                 if (!wtActionDidHit && u >= 0.55) {
                   wtActionDidHit = true;
+                  const chkHit = findChickenHit(3.6, true);
                   const hit = performWtRaycast(3.4);
-                  playWtSfx('tape', !!hit);
-                  if (hit) {
-                    wtShakeAmt = 0.010;
-                    spawnImpactFx(hit.point, hit.normal, 'tape');
+                  if (chkHit && (!hit || chkHit.dist <= hit.dist + 0.35)) {
+                    playWtSfx('tape', true);
+                    explodeChicken(chkHit.chicken, 'tape');
+                    scareNearbyChickens(chkHit.point, 8);
+                  } else {
+                    playWtSfx('tape', !!hit);
+                    if (hit) {
+                      wtShakeAmt = 0.010;
+                      spawnImpactFx(hit.point, hit.normal, 'tape');
+                    }
                   }
                 }
               } else {
@@ -19184,6 +19631,6 @@
       applyBuildingGroupVisibility();
     })();
   </script>
-  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T08:17:37.156Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
+  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T09:10:21.621Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true,"concreteFinish":false},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false,"concreteFinish":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false,"concreteFinish":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
 </body>
 </html>
