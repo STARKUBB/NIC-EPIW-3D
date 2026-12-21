@@ -725,7 +725,7 @@
             <div class="text-[10px] text-slate-600 font-medium">โครงสร้างใน <span id="pres-active-groups-count">0</span> กลุ่ม</div>
           </div>
         </div>
-        <details id="pres-summary-details" open class="rounded-lg bg-white/70 border border-slate-200/80 overflow-hidden">
+        <details id="pres-summary-details" class="rounded-lg bg-white/70 border border-slate-200/80 overflow-hidden">
           <summary class="cursor-pointer select-none px-2 py-1 text-[10px] font-bold text-slate-700 flex items-center justify-between hover:bg-slate-100/70">
             <span id="pres-summary-title">สรุปโครงสร้าง &amp; คอนกรีตกลุ่มที่นำเสนอ</span>
             <span class="text-[9px] font-normal text-slate-500">คลิกย่อ/ขยาย</span>
@@ -807,7 +807,7 @@
               </label>
               <label class="flex items-center justify-between cursor-pointer py-0.5">
                 <span class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>ระนาบแนวระดับทุกชั้น (EL. 0.00 – +18.00)</span>
-                <input type="checkbox" id="toggle-level-planes" checked class="accent-cyan-600 w-3.5 h-3.5 cursor-pointer" />
+                <input type="checkbox" id="toggle-level-planes" class="accent-cyan-600 w-3.5 h-3.5 cursor-pointer" />
               </label>
               <!-- Compact Pile Length Slider -->
               <div class="pt-1 pb-0.5 pl-3 border-l-2 border-slate-200/80">
@@ -826,7 +826,7 @@
 
           <!-- Dedicated Building A Menu -->
           <div data-bldg-scope="A" class="space-y-1.5">
-            <details class="bim-sub-acc" open>
+            <details class="bim-sub-acc">
               <summary>
                 <span class="flex items-center gap-1.5 text-rose-700 font-bold">
                   <span class="w-2 h-2 rounded-full bg-rose-600"></span>
@@ -853,7 +853,7 @@
 
           <!-- Dedicated Building C Menu -->
           <div data-bldg-scope="C" class="space-y-1.5">
-            <details class="bim-sub-acc" open>
+            <details class="bim-sub-acc">
               <summary>
                 <span class="flex items-center gap-1.5 text-cyan-700 font-bold">
                   <span class="w-2 h-2 rounded-full bg-cyan-600"></span>
@@ -888,7 +888,7 @@
 
           <!-- Dedicated Building D Menu -->
           <div data-bldg-scope="D" class="space-y-1.5">
-            <details class="bim-sub-acc" open>
+            <details class="bim-sub-acc">
               <summary>
                 <span class="flex items-center gap-1.5 text-violet-700 font-bold">
                   <span class="w-2 h-2 rounded-full bg-violet-600"></span>
@@ -1056,7 +1056,7 @@
           </details>
 
           <!-- Sub-group 4D: Floor 4 Transfer Beam & Slab (ST1B-09) -->
-          <details class="bim-sub-acc" open>
+          <details class="bim-sub-acc">
             <summary>
               <span class="flex items-center gap-1.5 text-rose-600">
                 <span class="w-2 h-2 rounded-full bg-rose-600"></span>
@@ -1156,7 +1156,7 @@
           </details>
 
           <!-- Sub-group 4I: Floors 7-40 Tower B Typical Residential (ST1B-13 / ST1B-13.1) -->
-          <details class="bim-sub-acc" open>
+          <details class="bim-sub-acc">
             <summary>
               <span class="flex items-center gap-1.5 text-indigo-700">
                 <span class="w-2 h-2 rounded-full bg-indigo-600"></span>
@@ -1319,7 +1319,7 @@
           </label>
           <label class="flex items-center justify-between cursor-pointer py-0.5 pl-3">
             <span class="flex items-center gap-2 opacity-85"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>ระนาบระดับพื้นสถาปัตย์ (EL. 0.00–+7.65)</span>
-            <input type="checkbox" id="toggle-arch-levels" checked class="accent-amber-600 w-3.5 h-3.5 cursor-pointer" />
+            <input type="checkbox" id="toggle-arch-levels" class="accent-amber-600 w-3.5 h-3.5 cursor-pointer" />
           </label>
           <div class="text-[10px] text-slate-500 pt-0.5 pl-1 leading-snug">พร้อมรองรับผนังก่อ ผนังกั้นห้อง ฟาซาด และงานสถาปัตย์เพิ่มเติม</div>
         </div>
@@ -3232,6 +3232,7 @@
       beamLabelGroup.visible = false;
       const groundGroup = new THREE.Group();
       const levelPlanesGroup = new THREE.Group();
+      levelPlanesGroup.visible = false;
       const slabGroup = new THREE.Group();
       const fl1Group = new THREE.Group();
       const fl1BeamGroup = new THREE.Group();
@@ -16723,6 +16724,6 @@
       applyBuildingGroupVisibility();
     })();
   </script>
-  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T01:44:45.876Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19:B1":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"dimensionLines":[]}</script>
+  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T02:39:48.483Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19:B1":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"dimensionLines":[]}</script>
 </body>
 </html>
