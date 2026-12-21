@@ -2281,8 +2281,10 @@
         <span class="w-4 h-4 rounded bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center">4</span>
         <span>Molotov</span>
       </button>
-      <div id="wt-chicken-badge" class="ml-1 pl-2.5 border-l border-white/15 flex items-center gap-1 text-xs font-bold text-amber-300" title="จำนวนไก่ที่ระเบิดไปแล้ว">
-        <span>🐔</span><span id="wt-chicken-kills">0</span>
+      <div id="wt-chicken-badge" class="ml-1 pl-2.5 border-l border-white/15 flex items-center gap-2 text-xs font-bold text-amber-300" title="จำนวนสัตว์ที่ระเบิดไปแล้ว (ไก่ / ควาย / ช้าง)">
+        <span class="flex items-center gap-0.5"><span>🐔</span><span id="wt-chicken-kills">0</span></span>
+        <span class="flex items-center gap-0.5 text-slate-200"><span>🐃</span><span id="wt-buffalo-kills">0</span></span>
+        <span class="flex items-center gap-0.5 text-stone-300"><span>🐘</span><span id="wt-elephant-kills">0</span></span>
       </div>
     </div>
     <div id="wt-hotbar-hint" class="px-2.5 py-0.5 rounded-full bg-slate-900/70 text-[10px] text-slate-200/90 border border-white/10 backdrop-blur">
@@ -11568,6 +11570,57 @@
               pGain.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
               pSrc.connect(pFilt).connect(pGain).connect(ctx.destination);
               pSrc.start(now + 0.02);
+              return;
+            }
+            if (kind === 'buffalo_pop') {
+              // Deep buffalo bellow + heavy thump pop
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(140, now);
+              osc.frequency.exponentialRampToValueAtTime(88, now + 0.24);
+              const filt = ctx.createBiquadFilter();
+              filt.type = 'lowpass'; filt.frequency.value = 340;
+              g.gain.setValueAtTime(0.24, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+              osc.connect(filt).connect(g).connect(ctx.destination);
+              osc.start(now); osc.stop(now + 0.27);
+
+              const boom = ctx.createOscillator();
+              const bg = ctx.createGain();
+              boom.type = 'sine';
+              boom.frequency.setValueAtTime(115, now + 0.04);
+              boom.frequency.exponentialRampToValueAtTime(32, now + 0.28);
+              bg.gain.setValueAtTime(0.36, now + 0.04);
+              bg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+              boom.connect(bg).connect(ctx.destination);
+              boom.start(now + 0.04); boom.stop(now + 0.31);
+              return;
+            }
+            if (kind === 'elephant_pop') {
+              // Elephant trumpet sweep + big shockwave boom
+              const osc = ctx.createOscillator();
+              const g = ctx.createGain();
+              osc.type = 'sawtooth';
+              osc.frequency.setValueAtTime(320, now);
+              osc.frequency.exponentialRampToValueAtTime(760, now + 0.14);
+              osc.frequency.exponentialRampToValueAtTime(410, now + 0.34);
+              const filt = ctx.createBiquadFilter();
+              filt.type = 'bandpass'; filt.frequency.value = 820; filt.Q.value = 1.4;
+              g.gain.setValueAtTime(0.24, now);
+              g.gain.exponentialRampToValueAtTime(0.001, now + 0.36);
+              osc.connect(filt).connect(g).connect(ctx.destination);
+              osc.start(now); osc.stop(now + 0.37);
+
+              const boom = ctx.createOscillator();
+              const bg = ctx.createGain();
+              boom.type = 'sine';
+              boom.frequency.setValueAtTime(95, now + 0.05);
+              boom.frequency.exponentialRampToValueAtTime(26, now + 0.38);
+              bg.gain.setValueAtTime(0.42, now + 0.05);
+              bg.gain.exponentialRampToValueAtTime(0.001, now + 0.40);
+              boom.connect(bg).connect(ctx.destination);
+              boom.start(now + 0.05); boom.stop(now + 0.41);
             }
           } catch (_) {}
         }
@@ -11580,15 +11633,17 @@
         const WT_MAX_DECALS = 42;
 
         // =========================================================================
-        // WALKTHROUGH RANDOM ROAMING CHICKENS + EXPLODE & RESPAWN SYSTEM
+        // WALKTHROUGH ROAMING ANIMALS (CHICKEN + RARER BUFFALO & ELEPHANT)
         // =========================================================================
         const wtChickenGroup = new THREE.Group();
         wtChickenGroup.visible = false;
         scene.add(wtChickenGroup);
         const wtChickens = [];
         const wtChickenRespawnQueue = [];
-        const WT_MAX_CHICKENS = 14;
+        const WT_MAX_CHICKENS = 16;
         let wtChickenKills = 0;
+        let wtBuffaloKills = 0;
+        let wtElephantKills = 0;
 
         const chkFeatherGeo = new THREE.PlaneGeometry(0.085, 0.036);
         const chkBodyGeo = new THREE.SphereGeometry(0.145, 10, 8);
@@ -11608,6 +11663,14 @@
         const chkMatBeak = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.50, metalness: 0.0 });
         const chkMatEye = new THREE.MeshBasicMaterial({ color: 0x09090b });
         const chkBodyPalette = [chkMatWhite, chkMatWhite, chkMatCream, chkMatBrown];
+
+        // Buffalo & Elephant materials
+        const bufBodyMat = new THREE.MeshStandardMaterial({ color: 0x2d3138, roughness: 0.88, metalness: 0.04 });
+        const bufSnoutMat = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.78, metalness: 0.06 });
+        const bufHornMat = new THREE.MeshStandardMaterial({ color: 0x57534e, roughness: 0.52, metalness: 0.12 });
+        const eleBodyMat = new THREE.MeshStandardMaterial({ color: 0x78716c, roughness: 0.90, metalness: 0.02 });
+        const eleEarMat = new THREE.MeshStandardMaterial({ color: 0x6b645f, roughness: 0.92, metalness: 0.02 });
+        const eleTuskMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.35, metalness: 0.08 });
 
         function createChickenMesh() {
           const root = new THREE.Group();
@@ -11674,7 +11737,193 @@
           root.add(legR);
 
           root.scale.set(sc, sc, sc);
-          root.userData = { headGrp, wingL, wingR, legL, legR, baseScale: sc, featherColor: bodyMat.color.getHex() };
+          root.userData = { species: 'chicken', headGrp, wingL, wingR, legL, legR, baseScale: sc, featherColor: bodyMat.color.getHex() };
+          return root;
+        }
+
+        function createBuffaloMesh() {
+          const root = new THREE.Group();
+          const sc = 0.94 + Math.random() * 0.14;
+
+          // Muscular barrel torso + shoulder hump
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.64, 1.38), bufBodyMat);
+          torso.position.set(0, 0.94, 0);
+          root.add(torso);
+          const hump = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 8), bufBodyMat);
+          hump.scale.set(1.0, 0.72, 1.15);
+          hump.position.set(0, 1.20, 0.36);
+          root.add(hump);
+
+          // Head + broad snout + wide Thai water buffalo crescent horns
+          const headGrp = new THREE.Group();
+          headGrp.position.set(0, 1.06, 0.78);
+          const skull = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.44), bufBodyMat);
+          skull.position.set(0, 0, 0.10);
+          headGrp.add(skull);
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.22), bufSnoutMat);
+          snout.position.set(0, -0.06, 0.36);
+          headGrp.add(snout);
+          const earL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.10), bufBodyMat);
+          earL.position.set(-0.24, 0.06, -0.02);
+          earL.rotation.z = -0.25;
+          headGrp.add(earL);
+          const earR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.10), bufBodyMat);
+          earR.position.set(0.24, 0.06, -0.02);
+          earR.rotation.z = 0.25;
+          headGrp.add(earR);
+          const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), chkMatEye);
+          eyeL.position.set(-0.18, 0.05, 0.22);
+          headGrp.add(eyeL);
+          const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), chkMatEye);
+          eyeR.position.set(0.18, 0.05, 0.22);
+          headGrp.add(eyeR);
+
+          // Crescent horns sweeping out and back
+          const hornGeo = new THREE.TorusGeometry(0.34, 0.042, 8, 14, Math.PI * 0.78);
+          const hornL = new THREE.Mesh(hornGeo, bufHornMat);
+          hornL.position.set(-0.16, 0.14, -0.20);
+          hornL.rotation.set(Math.PI / 2 - 0.18, 0.18, Math.PI * 0.62);
+          headGrp.add(hornL);
+          const hornR = new THREE.Mesh(hornGeo, bufHornMat);
+          hornR.position.set(0.16, 0.14, -0.20);
+          hornR.rotation.set(Math.PI / 2 - 0.18, -0.18, -Math.PI * 0.40);
+          headGrp.add(hornR);
+          root.add(headGrp);
+
+          // Swishing tail
+          const tailGrp = new THREE.Group();
+          tailGrp.position.set(0, 1.02, -0.68);
+          const tailStem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.016, 0.56, 6), bufBodyMat);
+          tailStem.position.set(0, -0.26, -0.05);
+          tailStem.rotation.x = 0.20;
+          tailGrp.add(tailStem);
+          const tailTuft = new THREE.Mesh(new THREE.SphereGeometry(0.052, 6, 6), bufSnoutMat);
+          tailTuft.position.set(0, -0.54, -0.10);
+          tailGrp.add(tailTuft);
+          root.add(tailGrp);
+
+          // 4 sturdy legs with hooves
+          const makeBufLeg = (lx, lz) => {
+            const lg = new THREE.Group();
+            lg.position.set(lx, 0.66, lz);
+            const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.072, 0.58, 8), bufBodyMat);
+            upper.position.y = -0.29;
+            lg.add(upper);
+            const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.082, 0.10, 8), bufSnoutMat);
+            hoof.position.y = -0.61;
+            lg.add(hoof);
+            root.add(lg);
+            return lg;
+          };
+          const legFL = makeBufLeg(-0.23, 0.48);
+          const legFR = makeBufLeg(0.23, 0.48);
+          const legBL = makeBufLeg(-0.23, -0.48);
+          const legBR = makeBufLeg(0.23, -0.48);
+
+          root.scale.set(sc, sc, sc);
+          root.userData = { species: 'buffalo', headGrp, tailGrp, legFL, legFR, legBL, legBR, baseScale: sc, featherColor: 0x3f3f46 };
+          return root;
+        }
+
+        function createElephantMesh() {
+          const root = new THREE.Group();
+          const sc = 0.88 + Math.random() * 0.14;
+
+          // Massive rounded body
+          const torso = new THREE.Mesh(new THREE.SphereGeometry(0.92, 12, 10), eleBodyMat);
+          torso.scale.set(0.86, 0.84, 1.32);
+          torso.position.set(0, 1.56, 0);
+          root.add(torso);
+
+          // Head + big flapping ears + articulated trunk + ivory tusks
+          const headGrp = new THREE.Group();
+          headGrp.position.set(0, 1.82, 1.05);
+          const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), eleBodyMat);
+          cranium.scale.set(0.96, 1.04, 0.96);
+          headGrp.add(cranium);
+
+          const earGeo = new THREE.BoxGeometry(0.08, 0.72, 0.58);
+          const earL = new THREE.Group();
+          earL.position.set(-0.50, 0.04, -0.10);
+          const earLMesh = new THREE.Mesh(earGeo, eleEarMat);
+          earLMesh.position.set(-0.22, -0.05, 0);
+          earLMesh.rotation.y = 0.25;
+          earL.add(earLMesh);
+          headGrp.add(earL);
+
+          const earR = new THREE.Group();
+          earR.position.set(0.50, 0.04, -0.10);
+          const earRMesh = new THREE.Mesh(earGeo, eleEarMat);
+          earRMesh.position.set(0.22, -0.05, 0);
+          earRMesh.rotation.y = -0.25;
+          earR.add(earRMesh);
+          headGrp.add(earR);
+
+          const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), chkMatEye);
+          eyeL.position.set(-0.36, 0.06, 0.38);
+          headGrp.add(eyeL);
+          const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.036, 6, 6), chkMatEye);
+          eyeR.position.set(0.36, 0.06, 0.38);
+          headGrp.add(eyeR);
+
+          // Ivory tusks
+          const tuskGeo = new THREE.ConeGeometry(0.062, 0.68, 8);
+          const tuskL = new THREE.Mesh(tuskGeo, eleTuskMat);
+          tuskL.position.set(-0.22, -0.26, 0.56);
+          tuskL.rotation.set(Math.PI * 0.42, 0, 0.14);
+          headGrp.add(tuskL);
+          const tuskR = new THREE.Mesh(tuskGeo, eleTuskMat);
+          tuskR.position.set(0.22, -0.26, 0.56);
+          tuskR.rotation.set(Math.PI * 0.42, 0, -0.14);
+          headGrp.add(tuskR);
+
+          // Segmented swaying trunk
+          const trunkGrp = new THREE.Group();
+          trunkGrp.position.set(0, -0.12, 0.48);
+          const tr1 = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.13, 0.58, 10), eleBodyMat);
+          tr1.position.set(0, -0.26, 0.10);
+          tr1.rotation.x = 0.24;
+          trunkGrp.add(tr1);
+          const tr2 = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.085, 0.54, 10), eleBodyMat);
+          tr2.position.set(0, -0.74, 0.18);
+          tr2.rotation.x = -0.14;
+          trunkGrp.add(tr2);
+          const trTip = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.068, 0.24, 8), eleBodyMat);
+          trTip.position.set(0, -1.04, 0.20);
+          trTip.rotation.x = 0.42;
+          trunkGrp.add(trTip);
+          headGrp.add(trunkGrp);
+          root.add(headGrp);
+
+          // Tail
+          const tailGrp = new THREE.Group();
+          tailGrp.position.set(0, 1.50, -1.16);
+          const tStem = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.024, 0.68, 6), eleBodyMat);
+          tStem.position.set(0, -0.32, -0.06);
+          tStem.rotation.x = 0.16;
+          tailGrp.add(tStem);
+          root.add(tailGrp);
+
+          // 4 thick pillar legs
+          const makeEleLeg = (lx, lz) => {
+            const lg = new THREE.Group();
+            lg.position.set(lx, 1.05, lz);
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.19, 1.04, 10), eleBodyMat);
+            col.position.y = -0.52;
+            lg.add(col);
+            const pad = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.10, 10), eleEarMat);
+            pad.position.y = -1.00;
+            lg.add(pad);
+            root.add(lg);
+            return lg;
+          };
+          const legFL = makeEleLeg(-0.44, 0.62);
+          const legFR = makeEleLeg(0.44, 0.62);
+          const legBL = makeEleLeg(-0.44, -0.62);
+          const legBR = makeEleLeg(0.44, -0.62);
+
+          root.scale.set(sc, sc, sc);
+          root.userData = { species: 'elephant', headGrp, earL, earR, trunkGrp, tailGrp, legFL, legFR, legBL, legBR, baseScale: sc, featherColor: 0xa8a29e };
           return root;
         }
 
@@ -11687,46 +11936,69 @@
           return hits.length > 0 ? hits[0].point.y : -0.05;
         }
 
-        function spawnChicken(nearPlayer) {
+        function pickNextAnimalSpecies() {
+          let nBuf = 0, nEle = 0;
+          for (let i = 0; i < wtChickens.length; i++) {
+            if (wtChickens[i].species === 'buffalo') nBuf++;
+            else if (wtChickens[i].species === 'elephant') nEle++;
+          }
+          // Weighted rarity: Chicken ~75%, Buffalo ~16% (cap 3), Elephant ~9% (cap 2)
+          const r = Math.random();
+          if (r < 0.09 && nEle < 2) return 'elephant';
+          if (r < 0.25 && nBuf < 3) return 'buffalo';
+          return 'chicken';
+        }
+
+        function spawnChicken(nearPlayer, forcedSpecies) {
+          const species = forcedSpecies || pickNextAnimalSpecies();
           let sx, sz, startY;
           if (nearPlayer && wt.active) {
             const ang = Math.random() * Math.PI * 2;
-            const rad = 5.5 + Math.random() * 20.0;
+            const minR = species === 'elephant' ? 9.5 : (species === 'buffalo' ? 7.5 : 5.5);
+            const rad = minR + Math.random() * 20.0;
             sx = wt.pos.x + Math.cos(ang) * rad;
             sz = wt.pos.z + Math.sin(ang) * rad;
             startY = wt.pos.y + 3.2;
           } else {
-            // Random spot across Buildings A, B, C, D & central road
             const zone = Math.random();
-            if (zone < 0.30) { // Building B & Road
+            if (zone < 0.30) {
               sx = (Math.random() * 75) - CENTER_X;
               sz = (Math.random() * 68 - 4) - CENTER_Z;
-            } else if (zone < 0.60) { // Building A
+            } else if (zone < 0.60) {
               sx = (-6 + Math.random() * 88) - CENTER_X;
               sz = (1 + Math.random() * 34) - CENTER_Z;
-            } else if (zone < 0.85) { // Building C
+            } else if (zone < 0.85) {
               sx = (108 + Math.random() * 75) - CENTER_X;
               sz = (Math.random() * 44) - CENTER_Z;
-            } else { // Building D
+            } else {
               sx = (112 + Math.random() * 65) - CENTER_X;
               sz = (44 + Math.random() * 36) - CENTER_Z;
             }
             startY = 12.0;
           }
           const sy = findChickenFloorY(sx, sz, startY);
-          const mesh = createChickenMesh();
+          const mesh = species === 'elephant'
+            ? createElephantMesh()
+            : (species === 'buffalo' ? createBuffaloMesh() : createChickenMesh());
           mesh.position.set(sx, sy, sz);
           const yaw = Math.random() * Math.PI * 2;
           mesh.rotation.y = yaw;
           wtChickenGroup.add(mesh);
 
+          const baseSpd = species === 'elephant'
+            ? (0.62 + Math.random() * 0.32)
+            : (species === 'buffalo' ? (0.80 + Math.random() * 0.38) : (0.95 + Math.random() * 0.65));
           const chk = {
+            species,
             mesh,
             pos: new THREE.Vector3(sx, sy, sz),
             yaw,
-            speed: 0.95 + Math.random() * 0.65,
+            speed: baseSpd,
+            hitHeight: species === 'elephant' ? 1.45 : (species === 'buffalo' ? 0.90 : 0.24),
+            burnRadius: species === 'elephant' ? 2.65 : (species === 'buffalo' ? 2.25 : 1.85),
+            obsDist: species === 'elephant' ? 1.95 : (species === 'buffalo' ? 1.35 : 0.62),
             state: Math.random() < 0.72 ? 'walk' : 'idle',
-            stateTimer: 1.5 + Math.random() * 3.2,
+            stateTimer: 1.8 + Math.random() * 3.4,
             walkPhase: Math.random() * Math.PI * 2,
             fleeTimer: 0,
             spawnAnim: 0.01,
@@ -11739,8 +12011,18 @@
 
         function ensureWalkthroughChickens() {
           wtChickenGroup.visible = true;
+          if (wtChickens.length === 0) {
+            // Guarantee initial mix: 12 chickens + 2 buffaloes + 1 elephant (rarer than chickens)
+            spawnChicken(true, 'elephant');
+            spawnChicken(true, 'buffalo');
+            spawnChicken(false, 'buffalo');
+            while (wtChickens.length < WT_MAX_CHICKENS) {
+              spawnChicken(wtChickens.length < 10, 'chicken');
+            }
+            return;
+          }
           while (wtChickens.length + wtChickenRespawnQueue.length < WT_MAX_CHICKENS) {
-            spawnChicken(wtChickens.length < 9);
+            spawnChicken(wtChickens.length < 10);
           }
         }
 
@@ -11765,53 +12047,85 @@
           wtChickens.splice(idx, 1);
           wtChickenGroup.remove(chk.mesh);
 
-          const center = chk.pos.clone().add(new THREE.Vector3(0, 0.25, 0));
-          playWtSfx('chicken_pop', true);
-          wtShakeAmt = Math.max(wtShakeAmt, 0.012);
+          const sp = chk.species || 'chicken';
+          const center = chk.pos.clone().add(new THREE.Vector3(0, chk.hitHeight || 0.25, 0));
 
-          // 24 fluttering feathers burst
+          if (sp === 'elephant') {
+            playWtSfx('elephant_pop', true);
+            wtShakeAmt = Math.max(wtShakeAmt, 0.032);
+          } else if (sp === 'buffalo') {
+            playWtSfx('buffalo_pop', true);
+            wtShakeAmt = Math.max(wtShakeAmt, 0.022);
+          } else {
+            playWtSfx('chicken_pop', true);
+            wtShakeAmt = Math.max(wtShakeAmt, 0.012);
+          }
+
+          // Burst debris/feathers scaled to species
           const baseCol = chk.mesh.userData.featherColor || 0xfefce8;
-          for (let i = 0; i < 24; i++) {
-            const fCol = i % 5 === 0 ? 0xf59e0b : (i % 4 === 0 ? 0xdc2626 : baseCol);
+          const burstCount = sp === 'elephant' ? 36 : (sp === 'buffalo' ? 28 : 24);
+          const spdMult = sp === 'elephant' ? 1.85 : (sp === 'buffalo' ? 1.45 : 1.0);
+          for (let i = 0; i < burstCount; i++) {
+            let fCol = baseCol;
+            if (sp === 'chicken') fCol = i % 5 === 0 ? 0xf59e0b : (i % 4 === 0 ? 0xdc2626 : baseCol);
+            else if (sp === 'buffalo') fCol = i % 4 === 0 ? 0x78716c : (i % 5 === 0 ? 0x18181b : 0x3f3f46);
+            else fCol = i % 5 === 0 ? 0xfef9c3 : (i % 3 === 0 ? 0xd6d3d1 : 0x78716c);
+
             const fMat = new THREE.MeshBasicMaterial({ color: fCol, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false });
-            const fm = new THREE.Mesh(chkFeatherGeo, fMat);
+            const fm = new THREE.Mesh(sp === 'chicken' ? chkFeatherGeo : sparkGeo, fMat);
+            if (sp !== 'chicken') {
+              const bsc = sp === 'elephant' ? (2.8 + Math.random() * 2.2) : (2.0 + Math.random() * 1.6);
+              fm.scale.set(bsc, bsc, bsc);
+            }
             fm.position.copy(center);
             fm.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
             const ang = Math.random() * Math.PI * 2;
-            const spd = 1.4 + Math.random() * 3.4;
-            const vel = new THREE.Vector3(Math.cos(ang) * spd, 1.8 + Math.random() * 3.0, Math.sin(ang) * spd);
+            const spd = (1.4 + Math.random() * 3.4) * spdMult;
+            const vel = new THREE.Vector3(Math.cos(ang) * spd, (1.8 + Math.random() * 3.0) * spdMult * 0.85, Math.sin(ang) * spd);
             wtFxGroup.add(fm);
             wtParticles.push({
               mesh: fm,
               vel,
               life: 1.15 + Math.random() * 0.85,
               maxLife: 2.0,
-              grav: 2.2,
+              grav: sp === 'chicken' ? 2.2 : 6.8,
               grow: 0,
-              flutter: true
+              flutter: sp === 'chicken'
             });
           }
 
-          // Pop puff cloud (+ fire embers if burned)
-          for (let i = 0; i < 10; i++) {
+          // Pop puff / shockwave cloud (+ fire embers if burned)
+          const puffCount = sp === 'elephant' ? 22 : (sp === 'buffalo' ? 16 : 10);
+          for (let i = 0; i < puffCount; i++) {
             const isFire = cause === 'molotov';
-            const pMat = new THREE.MeshBasicMaterial({
-              color: isFire ? (i % 2 === 0 ? 0xff7b00 : 0xfef08a) : (i % 2 === 0 ? 0xffffff : 0xfde68a),
-              transparent: true, opacity: 0.78, depthWrite: false
-            });
+            const pCol = isFire
+              ? (i % 2 === 0 ? 0xff7b00 : 0xfef08a)
+              : (sp === 'chicken' ? (i % 2 === 0 ? 0xffffff : 0xfde68a) : (i % 2 === 0 ? 0xd6d3d1 : 0x78716c));
+            const pMat = new THREE.MeshBasicMaterial({ color: pCol, transparent: true, opacity: 0.80, depthWrite: false });
             const pm = new THREE.Mesh(dustGeo, pMat);
             pm.position.copy(center);
-            const vel = new THREE.Vector3((Math.random() - 0.5) * 2.2, 0.6 + Math.random() * 1.6, (Math.random() - 0.5) * 2.2);
+            const vel = new THREE.Vector3((Math.random() - 0.5) * 2.6 * spdMult, (0.6 + Math.random() * 1.8) * spdMult, (Math.random() - 0.5) * 2.6 * spdMult);
             wtFxGroup.add(pm);
-            wtParticles.push({ mesh: pm, vel, life: 0.42 + Math.random() * 0.25, maxLife: 0.67, grav: -0.6, grow: 2.4 });
+            wtParticles.push({ mesh: pm, vel, life: 0.48 + Math.random() * 0.30, maxLife: 0.78, grav: -0.6, grow: sp === 'elephant' ? 5.0 : (sp === 'buffalo' ? 3.8 : 2.4) });
           }
 
-          wtChickenKills++;
-          const killEl = document.getElementById('wt-chicken-kills');
-          if (killEl) killEl.textContent = String(wtChickenKills);
+          if (sp === 'elephant') {
+            wtElephantKills++;
+            const el = document.getElementById('wt-elephant-kills');
+            if (el) el.textContent = String(wtElephantKills);
+          } else if (sp === 'buffalo') {
+            wtBuffaloKills++;
+            const el = document.getElementById('wt-buffalo-kills');
+            if (el) el.textContent = String(wtBuffaloKills);
+          } else {
+            wtChickenKills++;
+            const el = document.getElementById('wt-chicken-kills');
+            if (el) el.textContent = String(wtChickenKills);
+          }
 
-          // Queue automatic random respawn after 2.2 - 3.8 seconds
-          wtChickenRespawnQueue.push(2.2 + Math.random() * 1.6);
+          // Queue automatic random respawn (larger animals take slightly longer to respawn)
+          const delay = sp === 'elephant' ? (5.5 + Math.random() * 3.5) : (sp === 'buffalo' ? (4.0 + Math.random() * 2.5) : (2.2 + Math.random() * 1.6));
+          wtChickenRespawnQueue.push(delay);
         }
 
         function findChickenHit(maxDist, isMelee) {
@@ -11832,11 +12146,13 @@
             let bestDist = maxDist;
             for (let i = 0; i < wtChickens.length; i++) {
               const c = wtChickens[i];
-              const toC = c.pos.clone().add(new THREE.Vector3(0, 0.24, 0)).sub(origin);
+              const hitPos = c.pos.clone().add(new THREE.Vector3(0, c.hitHeight || 0.24, 0));
+              const toC = hitPos.clone().sub(origin);
               const d = toC.length();
-              if (d < bestDist && toC.normalize().dot(dir) > 0.78) {
+              const reach = maxDist + (c.species === 'elephant' ? 1.2 : (c.species === 'buffalo' ? 0.7 : 0));
+              if (d < reach && d < bestDist + 1.2 && toC.normalize().dot(dir) > 0.74) {
                 bestDist = d;
-                best = { chicken: c, point: c.pos.clone().add(new THREE.Vector3(0, 0.24, 0)), dist: d };
+                best = { chicken: c, point: hitPos, dist: d };
               }
             }
             return best;
@@ -11869,11 +12185,12 @@
               c.mesh.scale.set(s, s, s);
             }
 
-            // Check if chicken is inside any active Molotov fire zone -> explode!
+            // Check if animal is inside any active Molotov fire zone -> explode!
             let burned = false;
+            const br = c.burnRadius || 1.85;
             for (let f = 0; f < wtFireZones.length; f++) {
               const fz = wtFireZones[f];
-              if (c.pos.distanceToSquared(fz.origin) < 1.85 * 1.85) {
+              if (c.pos.distanceToSquared(fz.origin) < br * br) {
                 explodeChicken(c, 'molotov');
                 burned = true;
                 break;
@@ -11881,12 +12198,13 @@
             }
             if (burned) continue;
 
-            // Recycle chickens that wandered too far away (> 58 m) so buildings stay lively
+            // Recycle animals that wandered too far away (> 62 m) so buildings stay lively
             const distPlayer = c.pos.distanceTo(wt.pos);
-            if (distPlayer > 58) {
+            if (distPlayer > 62) {
+              const keepSpecies = c.species;
               wtChickenGroup.remove(c.mesh);
               wtChickens.splice(i, 1);
-              spawnChicken(true);
+              spawnChicken(true, keepSpecies);
               continue;
             }
 
@@ -11895,33 +12213,36 @@
             if (c.stateTimer <= 0) {
               if (c.state === 'walk' && Math.random() < 0.35) {
                 c.state = 'idle';
-                c.stateTimer = 1.0 + Math.random() * 2.2;
+                c.stateTimer = 1.2 + Math.random() * 2.6;
               } else {
                 c.state = 'walk';
-                c.yaw += (Math.random() - 0.5) * 2.2;
-                c.stateTimer = 2.0 + Math.random() * 4.0;
+                c.yaw += (Math.random() - 0.5) * 2.0;
+                c.stateTimer = 2.4 + Math.random() * 4.4;
               }
             }
 
             const ud = c.mesh.userData;
+            const sp = c.species || 'chicken';
             if (c.state === 'walk') {
-              const curSpeed = c.fleeTimer > 0 ? 2.85 : c.speed;
+              const fleeSpd = sp === 'elephant' ? 2.05 : (sp === 'buffalo' ? 2.45 : 2.85);
+              const curSpeed = c.fleeTimer > 0 ? fleeSpd : c.speed;
               const fx = Math.sin(c.yaw);
               const fz = Math.cos(c.yaw);
 
-              // Obstacle check ahead
               let blocked = false;
               c.floorCheckAcc += dt;
               if (c.floorCheckAcc >= 0.14) {
                 c.floorCheckAcc = 0;
-                raycaster.set(new THREE.Vector3(c.pos.x, c.pos.y + 0.25, c.pos.z), new THREE.Vector3(fx, 0, fz));
+                const rayY = c.pos.y + (sp === 'elephant' ? 1.15 : (sp === 'buffalo' ? 0.75 : 0.25));
+                raycaster.set(new THREE.Vector3(c.pos.x, rayY, c.pos.z), new THREE.Vector3(fx, 0, fz));
                 raycaster.near = 0.05;
-                raycaster.far = 0.62;
+                raycaster.far = c.obsDist || 0.62;
                 if (raycaster.intersectObjects(solidMeshes, false).length > 0) {
                   blocked = true;
                 } else {
-                  const nextY = findChickenFloorY(c.pos.x + fx * 0.45, c.pos.z + fz * 0.45, c.pos.y + 1.2);
-                  if (Math.abs(nextY - c.pos.y) > 0.65) {
+                  const lookAhead = sp === 'elephant' ? 1.25 : (sp === 'buffalo' ? 0.85 : 0.45);
+                  const nextY = findChickenFloorY(c.pos.x + fx * lookAhead, c.pos.z + fz * lookAhead, c.pos.y + 1.4);
+                  if (Math.abs(nextY - c.pos.y) > 0.72) {
                     blocked = true;
                   } else {
                     c.pos.y += (nextY - c.pos.y) * 0.45;
@@ -11936,28 +12257,67 @@
                 c.pos.z += fz * curSpeed * dt;
               }
 
-              c.walkPhase += dt * (c.fleeTimer > 0 ? 18.0 : 10.5);
-              ud.legL.rotation.x = Math.sin(c.walkPhase) * 0.55;
-              ud.legR.rotation.x = -Math.sin(c.walkPhase) * 0.55;
-              ud.headGrp.position.z = 0.14 + Math.sin(c.walkPhase * 2) * 0.018;
-              ud.headGrp.rotation.x = 0;
-              const flap = c.fleeTimer > 0 ? (0.35 + Math.abs(Math.sin(c.walkPhase * 1.4)) * 0.65) : 0.04;
-              ud.wingL.rotation.z = flap;
-              ud.wingR.rotation.z = -flap;
-              c.mesh.position.set(c.pos.x, c.pos.y + Math.abs(Math.sin(c.walkPhase)) * 0.025, c.pos.z);
+              if (sp === 'chicken') {
+                c.walkPhase += dt * (c.fleeTimer > 0 ? 18.0 : 10.5);
+                ud.legL.rotation.x = Math.sin(c.walkPhase) * 0.55;
+                ud.legR.rotation.x = -Math.sin(c.walkPhase) * 0.55;
+                ud.headGrp.position.z = 0.14 + Math.sin(c.walkPhase * 2) * 0.018;
+                ud.headGrp.rotation.x = 0;
+                const flap = c.fleeTimer > 0 ? (0.35 + Math.abs(Math.sin(c.walkPhase * 1.4)) * 0.65) : 0.04;
+                ud.wingL.rotation.z = flap;
+                ud.wingR.rotation.z = -flap;
+                c.mesh.position.set(c.pos.x, c.pos.y + Math.abs(Math.sin(c.walkPhase)) * 0.025, c.pos.z);
+              } else {
+                // 4-legged diagonal gait for Buffalo & Elephant
+                const gaitFreq = sp === 'elephant' ? (c.fleeTimer > 0 ? 7.2 : 4.2) : (c.fleeTimer > 0 ? 11.5 : 6.4);
+                c.walkPhase += dt * gaitFreq;
+                const amp = sp === 'elephant' ? 0.28 : 0.42;
+                const s1 = Math.sin(c.walkPhase) * amp;
+                ud.legFL.rotation.x = s1;
+                ud.legBR.rotation.x = s1;
+                ud.legFR.rotation.x = -s1;
+                ud.legBL.rotation.x = -s1;
+                if (ud.tailGrp) ud.tailGrp.rotation.z = Math.sin(c.walkPhase * 1.3) * 0.24;
+                if (sp === 'elephant') {
+                  if (ud.trunkGrp) ud.trunkGrp.rotation.x = Math.sin(c.walkPhase * 0.8) * 0.24;
+                  const earFlap = 0.12 + Math.sin(now * 0.004 + i) * 0.18;
+                  if (ud.earL) ud.earL.rotation.y = earFlap;
+                  if (ud.earR) ud.earR.rotation.y = -earFlap;
+                  ud.headGrp.rotation.x = Math.sin(c.walkPhase) * 0.04;
+                } else {
+                  ud.headGrp.rotation.x = Math.sin(c.walkPhase * 2) * 0.05;
+                }
+                c.mesh.position.set(c.pos.x, c.pos.y + Math.abs(Math.sin(c.walkPhase)) * (sp === 'elephant' ? 0.035 : 0.03), c.pos.z);
+              }
             } else {
-              // Idle pecking animation
-              ud.legL.rotation.x *= 0.85;
-              ud.legR.rotation.x *= 0.85;
-              ud.wingL.rotation.z *= 0.85;
-              ud.wingR.rotation.z *= 0.85;
-              const peck = Math.sin(now * 0.008 + i * 1.7) > 0.72 ? 0.55 : 0.0;
-              ud.headGrp.rotation.x += (peck - ud.headGrp.rotation.x) * 0.25;
+              // Idle animation
+              if (sp === 'chicken') {
+                ud.legL.rotation.x *= 0.85;
+                ud.legR.rotation.x *= 0.85;
+                ud.wingL.rotation.z *= 0.85;
+                ud.wingR.rotation.z *= 0.85;
+                const peck = Math.sin(now * 0.008 + i * 1.7) > 0.72 ? 0.55 : 0.0;
+                ud.headGrp.rotation.x += (peck - ud.headGrp.rotation.x) * 0.25;
+              } else {
+                ud.legFL.rotation.x *= 0.85; ud.legFR.rotation.x *= 0.85;
+                ud.legBL.rotation.x *= 0.85; ud.legBR.rotation.x *= 0.85;
+                if (ud.tailGrp) ud.tailGrp.rotation.z = Math.sin(now * 0.005 + i) * 0.28;
+                if (sp === 'elephant') {
+                  if (ud.trunkGrp) ud.trunkGrp.rotation.x = Math.sin(now * 0.003 + i) * 0.30;
+                  const earFlap = 0.10 + Math.sin(now * 0.0035 + i) * 0.22;
+                  if (ud.earL) ud.earL.rotation.y = earFlap;
+                  if (ud.earR) ud.earR.rotation.y = -earFlap;
+                } else {
+                  const graze = Math.sin(now * 0.002 + i * 1.3) > 0.55 ? 0.38 : 0.0;
+                  ud.headGrp.rotation.x += (graze - ud.headGrp.rotation.x) * 0.08;
+                }
+              }
               c.mesh.position.copy(c.pos);
             }
             c.mesh.rotation.y = c.yaw;
           }
         }
+
         const molotovShardGeo = new THREE.TetrahedronGeometry(0.026, 0);
         const molotovFlameGeo = new THREE.ConeGeometry(0.22, 0.78, 7);
         const molotovPoolGeo = new THREE.CircleGeometry(1.35, 20);
@@ -19631,6 +19991,6 @@
       applyBuildingGroupVisibility();
     })();
   </script>
-  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T09:10:21.621Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true,"concreteFinish":false},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false,"concreteFinish":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false,"concreteFinish":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
+  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T12:46:10.477Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true,"concreteFinish":false},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false,"concreteFinish":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false,"concreteFinish":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
 </body>
 </html>
