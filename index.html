@@ -9495,8 +9495,170 @@
         const raycaster = new THREE.Raycaster();
         const DOWN_VEC  = new THREE.Vector3(0, -1, 0);
         const UP_VEC    = new THREE.Vector3(0, 1, 0);
-        const FLOOR_GROUPS = [fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group, fl7to40Group, slabGroup, wwta2Group, sump1bGroup, gutterB91Group, foundationGroup, groundGroup];
-        const OVERHEAD_GROUPS = [fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group, fl7to40Group, mepFl1Group, slabGroup, gutterB91Group];
+        const FLOOR_GROUPS = [fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group, fl7to40Group, slabGroup, wwta2Group, sump1bGroup, gutterB91Group, foundationGroup, columnGroup, liftWallGroup, groundGroup];
+        const OVERHEAD_GROUPS = [fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group, fl7to40Group, fl1BeamGroup, pmBeamGroup, p2BeamGroup, p3BeamGroup, p3cdBeamGroup, transferBeamGroup, fl5BeamGroup, fl5gBeamGroup, fl6BeamGroup, fl7to40BeamGroup, mepFl1Group, slabGroup, gutterB91Group, columnGroup, liftWallGroup];
+        const SOLID_GROUPS = [
+          foundationGroup, pileGroup, columnGroup, liftWallGroup,
+          slabGroup, wwta2Group, sump1bGroup, gutterB91Group,
+          fl1Group, fl1BeamGroup, pmGroup, pmBeamGroup,
+          p2Group, p2BeamGroup, p3Group, p3BeamGroup, p3cdGroup, p3cdBeamGroup,
+          transferGroup, transferBeamGroup, fl5Group, fl5BeamGroup,
+          fl5gGroup, fl5gBeamGroup, fl6Group, fl6BeamGroup, fl7to40Group, fl7to40BeamGroup,
+          archGroup, mepFl1Group
+        ];
+
+        // Solid 3D Structural Collision Engine (AABB broadphase + 3-height capsule raycasting + wall sliding)
+        const PLAYER_RADIUS = 0.34;
+        const STEP_UP_MAX   = 0.48; // allows walking up ramps/low curbs, blocks walls/columns/footings/beams
+        const HEAD_CLEAR    = 0.16;
+        let solidColliders = [];
+        let solidCacheTime = 0;
+
+        function isHierarchyVisible(obj) {
+          let cur = obj;
+          while (cur) {
+            if (!cur.visible) return false;
+            cur = cur.parent;
+          }
+          return true;
+        }
+
+        function rebuildSolidColliders() {
+          solidColliders = [];
+          const seen = new Set();
+          SOLID_GROUPS.forEach((g) => {
+            if (!g || !g.visible) return;
+            g.updateWorldMatrix(true, true);
+            g.traverse((o) => {
+              if (!o.isMesh || seen.has(o)) return;
+              seen.add(o);
+              if (!isHierarchyVisible(o)) return;
+              if (o.userData && (o.userData.isWater || o.userData.isUnderlay)) return;
+              // Skip translucent water volumes
+              if (o.material && o.material.transparent && o.material.opacity <= 0.36 && o.material.depthWrite === false) return;
+              const box = new THREE.Box3().setFromObject(o);
+              if (!box.isEmpty()) {
+                solidColliders.push({ mesh: o, box });
+              }
+            });
+          });
+          solidCacheTime = performance.now();
+        }
+
+        const _colRay = new THREE.Raycaster();
+        const _colOrigin = new THREE.Vector3();
+        const _colDir = new THREE.Vector3();
+
+        function isHorizontalMoveBlocked(x, yEye, z, dx, dz) {
+          const dist = Math.hypot(dx, dz);
+          if (dist < 1e-5) return false;
+          const footY = yEye - EYE_HEIGHT;
+          const yMin = footY + STEP_UP_MAX;
+          const yMax = yEye + HEAD_CLEAR;
+          const nx = dx / dist, nz = dz / dist;
+          const px = -nz, pz = nx; // perpendicular for shoulder width rays
+
+          const minX = Math.min(x, x + dx) - PLAYER_RADIUS - 0.12;
+          const maxX = Math.max(x, x + dx) + PLAYER_RADIUS + 0.12;
+          const minZ = Math.min(z, z + dz) - PLAYER_RADIUS - 0.12;
+          const maxZ = Math.max(z, z + dz) + PLAYER_RADIUS + 0.12;
+
+          // Broadphase AABB filter (reduces ~2000 meshes to ~0–5 nearby candidates)
+          const candidates = [];
+          for (let i = 0; i < solidColliders.length; i++) {
+            const c = solidColliders[i];
+            const b = c.box;
+            if (b.max.x < minX || b.min.x > maxX || b.max.z < minZ || b.min.z > maxZ || b.max.y < yMin || b.min.y > yMax) continue;
+            candidates.push(c.mesh);
+          }
+          if (candidates.length === 0) return false;
+
+          _colDir.set(nx, 0, nz);
+          _colRay.near = 0.01;
+          _colRay.far = dist + PLAYER_RADIUS;
+
+          // Check 3 heights (knee, chest, head) x 3 horizontal lanes (center, left shoulder, right shoulder)
+          const heights = [footY + 0.52, footY + 1.12, yEye + 0.04];
+          const offsets = [0, -0.22, 0.22];
+          for (let hi = 0; hi < heights.length; hi++) {
+            const hy = heights[hi];
+            for (let oi = 0; oi < offsets.length; oi++) {
+              const off = offsets[oi];
+              _colOrigin.set(x + px * off, hy, z + pz * off);
+              _colRay.set(_colOrigin, _colDir);
+              if (_colRay.intersectObjects(candidates, false).length > 0) {
+                return true;
+              }
+            }
+          }
+          return false;
+        }
+
+        function moveHorizontalWithCollision(totalDx, totalDz) {
+          const totalDist = Math.hypot(totalDx, totalDz);
+          if (totalDist < 1e-5) return false;
+          // Sub-step every <= 0.18 m so sprinting can never tunnel through thin 150 mm walls
+          const steps = Math.max(1, Math.ceil(totalDist / 0.18));
+          const sx = totalDx / steps, sz = totalDz / steps;
+          let anyMoved = false;
+          for (let sIdx = 0; sIdx < steps; sIdx++) {
+            if (!isHorizontalMoveBlocked(wt.pos.x, wt.pos.y, wt.pos.z, sx, sz)) {
+              wt.pos.x += sx;
+              wt.pos.z += sz;
+              anyMoved = true;
+            } else {
+              // Smooth wall-sliding: try sliding along X-only, then Z-only
+              let slid = false;
+              if (Math.abs(sx) > 1e-5 && !isHorizontalMoveBlocked(wt.pos.x, wt.pos.y, wt.pos.z, sx, 0)) {
+                wt.pos.x += sx;
+                slid = true;
+                anyMoved = true;
+              }
+              if (Math.abs(sz) > 1e-5 && !isHorizontalMoveBlocked(wt.pos.x, wt.pos.y, wt.pos.z, 0, sz)) {
+                wt.pos.z += sz;
+                slid = true;
+                anyMoved = true;
+              }
+              if (!slid) break;
+            }
+          }
+          return anyMoved;
+        }
+
+        function moveVerticalWithCollision(dy) {
+          if (Math.abs(dy) < 1e-5) return false;
+          const goingUp = dy > 0;
+          const x = wt.pos.x, z = wt.pos.z;
+          const yRef = goingUp ? wt.pos.y : (wt.pos.y - EYE_HEIGHT + 0.25);
+          const margin = goingUp ? HEAD_CLEAR : 0.28;
+          const dist = Math.abs(dy);
+
+          const candidates = [];
+          for (let i = 0; i < solidColliders.length; i++) {
+            const c = solidColliders[i];
+            const b = c.box;
+            if (b.max.x < x - PLAYER_RADIUS || b.min.x > x + PLAYER_RADIUS || b.max.z < z - PLAYER_RADIUS || b.min.z > z + PLAYER_RADIUS) continue;
+            candidates.push(c.mesh);
+          }
+          if (candidates.length > 0) {
+            _colDir.set(0, goingUp ? 1 : -1, 0);
+            _colRay.near = 0.01;
+            _colRay.far = dist + margin;
+            _colOrigin.set(x, yRef, z);
+            _colRay.set(_colOrigin, _colDir);
+            const hits = _colRay.intersectObjects(candidates, false);
+            if (hits.length > 0) {
+              const allowed = Math.max(0, hits[0].distance - margin);
+              if (allowed > 0.002) {
+                wt.pos.y += goingUp ? allowed : -allowed;
+                return true;
+              }
+              return false;
+            }
+          }
+          wt.pos.y += dy;
+          return true;
+        }
 
         function collectRayMeshes(groups) {
           const out = [];
@@ -9694,6 +9856,7 @@
           if (btnOpen) {
             btnOpen.className = 'w-full px-2.5 py-1.5 text-[11px] font-semibold rounded-md bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm transition flex items-center gap-2 text-left';
           }
+          rebuildSolidColliders();
           spawnAt('road');
           wt.lastTime = performance.now();
           try {
@@ -9740,13 +9903,25 @@
           const fwdX = -Math.sin(wt.yaw), fwdZ = -Math.cos(wt.yaw);
           const rightX = Math.cos(wt.yaw), rightZ = -Math.sin(wt.yaw);
 
+          if (solidColliders.length === 0 || now - solidCacheTime > 2500) {
+            rebuildSolidColliders();
+          }
+
+          let reqDx = 0, reqDz = 0, reqDy = 0;
+          if (wt.keys.forward)  { reqDx += fwdX * speed;   reqDz += fwdZ * speed; }
+          if (wt.keys.backward) { reqDx -= fwdX * speed;   reqDz -= fwdZ * speed; }
+          if (wt.keys.right)    { reqDx += rightX * speed; reqDz += rightZ * speed; }
+          if (wt.keys.left)     { reqDx -= rightX * speed; reqDz -= rightZ * speed; }
+          if (wt.keys.up)       { reqDy += speed * 0.75;   wt.floorSnap = false; if (cbSnap) cbSnap.checked = false; }
+          if (wt.keys.down)     { reqDy -= speed * 0.75;   wt.floorSnap = false; if (cbSnap) cbSnap.checked = false; }
+
           let moved = false;
-          if (wt.keys.forward)  { wt.pos.x += fwdX * speed;   wt.pos.z += fwdZ * speed;   moved = true; }
-          if (wt.keys.backward) { wt.pos.x -= fwdX * speed;   wt.pos.z -= fwdZ * speed;   moved = true; }
-          if (wt.keys.right)    { wt.pos.x += rightX * speed; wt.pos.z += rightZ * speed; moved = true; }
-          if (wt.keys.left)     { wt.pos.x -= rightX * speed; wt.pos.z -= rightZ * speed; moved = true; }
-          if (wt.keys.up)       { wt.pos.y += speed * 0.75;   wt.floorSnap = false; if (cbSnap) cbSnap.checked = false; moved = true; }
-          if (wt.keys.down)     { wt.pos.y -= speed * 0.75;   wt.floorSnap = false; if (cbSnap) cbSnap.checked = false; moved = true; }
+          if (reqDx !== 0 || reqDz !== 0) {
+            if (moveHorizontalWithCollision(reqDx, reqDz)) moved = true;
+          }
+          if (reqDy !== 0) {
+            if (moveVerticalWithCollision(reqDy)) moved = true;
+          }
 
           // Strict zero-drift turning: continuous turn ONLY while ArrowLeft/ArrowRight are pressed (never spins when mouse is still)
           let turned = false;
