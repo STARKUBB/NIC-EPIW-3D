@@ -2277,9 +2277,13 @@
         <span class="w-4 h-4 rounded bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center">3</span>
         <span>ตลับเมตร</span>
       </button>
+      <button type="button" data-wt-item="3" class="wt-slot flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-semibold transition border border-white/10 bg-white/5 text-slate-200 hover:bg-white/15">
+        <span class="w-4 h-4 rounded bg-slate-700 text-slate-200 text-[10px] font-bold flex items-center justify-center">4</span>
+        <span>Molotov</span>
+      </button>
     </div>
     <div id="wt-hotbar-hint" class="px-2.5 py-0.5 rounded-full bg-slate-900/70 text-[10px] text-slate-200/90 border border-white/10 backdrop-blur">
-      เลื่อนลูกกลิ้งเมาส์ / กด 1–3 เปลี่ยนอุปกรณ์ • คลิกซ้าย (หรือกด F) เพื่อใช้งาน
+      เลื่อนลูกกลิ้งเมาส์ / กด 1–4 เปลี่ยนอุปกรณ์ • คลิกซ้าย (หรือกด F) เพื่อใช้งาน
     </div>
   </div>
 
@@ -10407,7 +10411,11 @@
           mouseOnCanvas: false,
           lastTime: 0,
           lastHudUpdate: 0,
-          keys: { forward: false, backward: false, left: false, right: false, turnLeft: false, turnRight: false, up: false, down: false, fast: false },
+          lastGroundedAt: 0,
+          jumpBufferUntil: 0,
+          doubleTapSprint: false,
+          lastWTapAt: 0,
+          keys: { forward: false, backward: false, left: false, right: false, turnLeft: false, turnRight: false, up: false, down: false, fast: false, jump: false },
           savedFov: camera.fov
         };
 
@@ -10740,14 +10748,19 @@
 
         function triggerJump() {
           if (!wt.active) return;
+          const now = performance.now();
+          wt.jumpBufferUntil = now + 180;
           if (!wt.floorSnap) {
             wt.floorSnap = true;
             if (cbSnap) cbSnap.checked = true;
             wt.grounded = true;
+            wt.lastGroundedAt = now;
           }
-          if (wt.grounded) {
+          if (wt.grounded || (now - wt.lastGroundedAt <= 160)) {
             wt.vy = JUMP_VEL;
             wt.grounded = false;
+            wt.lastGroundedAt = 0;
+            wt.jumpBufferUntil = 0;
           }
         }
 
@@ -10813,6 +10826,8 @@
           wt.dragging = false;
           wt.hoverInit = false;
           Object.keys(wt.keys).forEach((k) => { wt.keys[k] = false; });
+          wt.doubleTapSprint = false;
+          wt.jumpBufferUntil = 0;
           camera.fov = wt.savedFov || 45;
           camera.near = wt.savedNear || 0.5;
           camera.updateProjectionMatrix();
@@ -10832,7 +10847,8 @@
           const dt = Math.min(0.08, Math.max(0.001, (now - wt.lastTime) / 1000));
           wt.lastTime = now;
 
-          const speed = (wt.keys.fast ? 10.5 : 4.2) * dt;
+          const isSprinting = !!(wt.keys.fast || wt.doubleTapSprint);
+          const speed = (isSprinting ? 10.5 : 4.2) * dt;
           const fwdX = -Math.sin(wt.yaw), fwdZ = -Math.cos(wt.yaw);
           const rightX = Math.cos(wt.yaw), rightZ = -Math.sin(wt.yaw);
 
@@ -10862,7 +10878,7 @@
           if (wt.keys.turnRight) { wt.yaw -= 2.2 * dt; turned = true; }
 
 
-          window.__wtMoveSpeedNorm = (wt.keys.forward || wt.keys.backward || wt.keys.left || wt.keys.right) ? (wt.keys.fast ? 1.5 : 1.0) : 0;
+          window.__wtMoveSpeedNorm = (wt.keys.forward || wt.keys.backward || wt.keys.left || wt.keys.right) ? (isSprinting ? 1.5 : 1.0) : 0;
           window.__wtVelY = wt.vy || 0;
 
           // Newtonian Vertical Physics (Gravity g = 9.81 m/s^2, Spacebar Jump, Ceiling Bump & Ramp Landing)
@@ -10899,6 +10915,7 @@
             const targetFloor = hits.length > 0 ? hits[0].point.y : -0.05;
 
             if (wt.grounded) {
+              wt.lastGroundedAt = now;
               const stepDiff = targetFloor - footY;
               if (stepDiff >= -0.45 && stepDiff <= 0.55) {
                 // Smoothly walk up/down ramps and small steps
@@ -10908,7 +10925,7 @@
                   physChanged = true;
                 }
               } else if (stepDiff < -0.45) {
-                // Stepped off a ledge -> fall under real gravity!
+                // Stepped off a ledge -> fall under real gravity (coyote time still active!)
                 wt.grounded = false;
                 physChanged = true;
               }
@@ -10919,8 +10936,17 @@
                 wt.pos.y = targetFloor + EYE_HEIGHT;
                 wt.vy = 0;
                 wt.grounded = true;
+                wt.lastGroundedAt = now;
                 physChanged = true;
               }
+            }
+            // Consume buffered or held jump (works seamlessly while sprinting)
+            if ((wt.keys.jump || now <= wt.jumpBufferUntil) && (wt.grounded || (now - wt.lastGroundedAt <= 160))) {
+              wt.vy = JUMP_VEL;
+              wt.grounded = false;
+              wt.lastGroundedAt = 0;
+              wt.jumpBufferUntil = 0;
+              physChanged = true;
             }
           }
 
@@ -11022,6 +11048,8 @@
           wt.hoverInit = false;
           wt.mouseOnCanvas = false;
           Object.keys(wt.keys).forEach((k) => { wt.keys[k] = false; });
+          wt.doubleTapSprint = false;
+          wt.jumpBufferUntil = 0;
         });
         canvasEl.addEventListener('wheel', (e) => {
           if (!wt.active) return;
@@ -11286,7 +11314,70 @@
         tapeModel.add(tapeBladeGrp);
         tapeRig.add(tapeModel);
 
-        const wtItemRigs = [pistolRig, hammerRig, tapeRig];
+        // --- ITEM 3: MOLOTOV COCKTAIL (ระเบิดขวด Molotov) ---
+        const molotovGlassMat = new THREE.MeshStandardMaterial({ color: 0x3f6212, roughness: 0.14, metalness: 0.12, transparent: true, opacity: 0.74 });
+        const molotovLiquidMat = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.25, metalness: 0.05, transparent: true, opacity: 0.88, emissive: 0x7c2d12, emissiveIntensity: 0.22 });
+        const molotovRagMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.92, metalness: 0.0 });
+        const molotovFlameOuterMat = new THREE.MeshBasicMaterial({ color: 0xff5a00, transparent: true, opacity: 0.90 });
+        const molotovFlameInnerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.96 });
+
+        function createMolotovBottleMesh(withLight) {
+          const g = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.037, 0.145, 14), molotovGlassMat);
+          body.position.set(0, -0.025, 0);
+          g.add(body);
+          const liquid = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.033, 0.105, 12), molotovLiquidMat);
+          liquid.position.set(0, -0.042, 0);
+          g.add(liquid);
+          const shoulder = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.036, 0.042, 14), molotovGlassMat);
+          shoulder.position.set(0, 0.068, 0);
+          g.add(shoulder);
+          const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.015, 0.065, 12), molotovGlassMat);
+          neck.position.set(0, 0.120, 0);
+          g.add(neck);
+          const rim = new THREE.Mesh(new THREE.TorusGeometry(0.0145, 0.0032, 8, 12), molotovGlassMat);
+          rim.rotation.x = Math.PI / 2;
+          rim.position.set(0, 0.152, 0);
+          g.add(rim);
+          // Cloth rag wick stuffed into neck
+          const ragCore = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.011, 0.055, 8), molotovRagMat);
+          ragCore.position.set(0, 0.168, 0);
+          ragCore.rotation.z = -0.14;
+          g.add(ragCore);
+          const ragTail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.055, 0.008), molotovRagMat);
+          ragTail.position.set(0.015, 0.160, 0.006);
+          ragTail.rotation.z = -0.62;
+          g.add(ragTail);
+          // Live flickering wick flame
+          const flameGrp = new THREE.Group();
+          flameGrp.position.set(0.005, 0.205, 0);
+          const fOuter = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.062, 8), molotovFlameOuterMat);
+          fOuter.position.y = 0.016;
+          flameGrp.add(fOuter);
+          const fInner = new THREE.Mesh(new THREE.ConeGeometry(0.011, 0.038, 8), molotovFlameInnerMat);
+          fInner.position.y = 0.010;
+          flameGrp.add(fInner);
+          g.add(flameGrp);
+          g.userData.flameGrp = flameGrp;
+          if (withLight) {
+            const fl = new THREE.PointLight(0xff6a00, 1.15, 2.6);
+            fl.position.set(0.005, 0.22, 0);
+            g.add(fl);
+            g.userData.flameLight = fl;
+          }
+          return g;
+        }
+
+        const molotovRig = new THREE.Group();
+        const molotovArm = buildRealisticArmAndHand('hammer');
+        molotovArm.position.set(0.01, -0.02, 0.04);
+        molotovRig.add(molotovArm);
+        const molotovHeldModel = createMolotovBottleMesh(true);
+        molotovHeldModel.position.set(-0.004, 0.015, -0.040);
+        molotovHeldModel.rotation.set(0.18, 0, 0.06);
+        molotovRig.add(molotovHeldModel);
+
+        const wtItemRigs = [pistolRig, hammerRig, tapeRig, molotovRig];
         wtItemRigs.forEach((r, idx) => {
           r.visible = idx === 0;
           wtHandRoot.add(r);
@@ -11295,7 +11386,8 @@
         const WT_HAND_BASE = [
           { pos: [0.22, -0.20, -0.40], rot: [0.02, -0.06, 0.0] },
           { pos: [0.25, -0.24, -0.44], rot: [0.06, -0.14, 0.06] },
-          { pos: [0.23, -0.21, -0.39], rot: [0.04, -0.18, 0.05] }
+          { pos: [0.23, -0.21, -0.39], rot: [0.04, -0.18, 0.05] },
+          { pos: [0.24, -0.23, -0.41], rot: [0.04, -0.10, 0.04] }
         ];
 
         let wtItemIdx = 0;
@@ -11384,6 +11476,68 @@
               g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
               osc.connect(g).connect(ctx.destination);
               osc.start(now); osc.stop(now + 0.095);
+              return;
+            }
+            if (kind === 'molotov_throw') {
+              const bufSize = Math.floor(ctx.sampleRate * 0.18);
+              const buf = ctx.createBuffer(1, bufSize, ctx.sampleRate);
+              const d = buf.getChannelData(0);
+              for (let i = 0; i < bufSize; i++) d[i] = (Math.random() * 2 - 1) * Math.sin((i / bufSize) * Math.PI);
+              const ns = ctx.createBufferSource(); ns.buffer = buf;
+              const filt = ctx.createBiquadFilter();
+              filt.type = 'bandpass';
+              filt.frequency.setValueAtTime(480, now);
+              filt.frequency.exponentialRampToValueAtTime(220, now + 0.18);
+              filt.Q.value = 1.6;
+              const gn = ctx.createGain();
+              gn.gain.setValueAtTime(0.16, now);
+              gn.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+              ns.connect(filt).connect(gn).connect(ctx.destination);
+              ns.start(now);
+              return;
+            }
+            if (kind === 'molotov_break') {
+              // Glass shatter burst
+              const gBufLen = Math.floor(ctx.sampleRate * 0.28);
+              const gBuf = ctx.createBuffer(1, gBufLen, ctx.sampleRate);
+              const gd = gBuf.getChannelData(0);
+              for (let i = 0; i < gBufLen; i++) {
+                const env = Math.exp(-i / (ctx.sampleRate * 0.055));
+                gd[i] = (Math.random() * 2 - 1) * env * (i % 19 < 4 ? 1.4 : 0.7);
+              }
+              const gSrc = ctx.createBufferSource(); gSrc.buffer = gBuf;
+              const gFilt = ctx.createBiquadFilter();
+              gFilt.type = 'highpass'; gFilt.frequency.value = 2600;
+              const gGain = ctx.createGain();
+              gGain.gain.setValueAtTime(0.32, now);
+              gGain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+              gSrc.connect(gFilt).connect(gGain).connect(ctx.destination);
+              gSrc.start(now);
+
+              // Fire ignition whoosh + 5-second crackling burn bed
+              const fDur = 5.0;
+              const fLen = Math.floor(ctx.sampleRate * fDur);
+              const fBuf = ctx.createBuffer(1, fLen, ctx.sampleRate);
+              const fd = fBuf.getChannelData(0);
+              let last = 0;
+              for (let i = 0; i < fLen; i++) {
+                const tSec = i / ctx.sampleRate;
+                const white = Math.random() * 2 - 1;
+                last = last * 0.86 + white * 0.14;
+                const crackle = Math.random() > 0.9965 ? (Math.random() * 2 - 1) * 0.9 : 0;
+                const whoosh = tSec < 0.35 ? (1.0 + (1 - tSec / 0.35) * 1.4) : 1.0;
+                const fadeOut = tSec > 4.1 ? Math.max(0, (fDur - tSec) / 0.9) : 1.0;
+                fd[i] = (last * 0.75 + crackle * 0.45) * whoosh * fadeOut;
+              }
+              const fSrc = ctx.createBufferSource(); fSrc.buffer = fBuf;
+              const fFilt = ctx.createBiquadFilter();
+              fFilt.type = 'bandpass'; fFilt.frequency.value = 520; fFilt.Q.value = 0.65;
+              const fGain = ctx.createGain();
+              fGain.gain.setValueAtTime(0.24, now);
+              fGain.gain.setValueAtTime(0.20, now + 0.4);
+              fGain.gain.linearRampToValueAtTime(0.001, now + fDur);
+              fSrc.connect(fFilt).connect(fGain).connect(ctx.destination);
+              fSrc.start(now);
             }
           } catch (_) {}
         }
@@ -11391,7 +11545,126 @@
         const wtParticles = [];
         const wtTracers = [];
         const wtDecals = [];
+        const wtMolotovProjectiles = [];
+        const wtFireZones = [];
         const WT_MAX_DECALS = 42;
+        const molotovShardGeo = new THREE.TetrahedronGeometry(0.026, 0);
+        const molotovFlameGeo = new THREE.ConeGeometry(0.22, 0.78, 7);
+        const molotovPoolGeo = new THREE.CircleGeometry(1.35, 20);
+        const molotovScorchGeo = new THREE.CircleGeometry(1.48, 20);
+
+        function launchMolotovProjectile() {
+          const bottle = createMolotovBottleMesh(false);
+          const startPos = new THREE.Vector3();
+          molotovHeldModel.getWorldPosition(startPos);
+          const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+          startPos.addScaledVector(dir, 0.25);
+          bottle.position.copy(startPos);
+          wtFxGroup.add(bottle);
+          const vel = dir.multiplyScalar(15.5);
+          vel.y += 4.0;
+          wtMolotovProjectiles.push({
+            mesh: bottle,
+            pos: startPos.clone(),
+            vel,
+            life: 4.5,
+            trailAcc: 0
+          });
+          playWtSfx('molotov_throw', false);
+        }
+
+        function detonateMolotov(point, normal) {
+          playWtSfx('molotov_break', true);
+          wtShakeAmt = Math.max(wtShakeAmt, 0.018);
+          const n = normal ? normal.clone().normalize() : new THREE.Vector3(0, 1, 0);
+
+          // Flying glass shards
+          for (let i = 0; i < 14; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0x65a30d : 0xd9f99d, transparent: true, opacity: 0.92 });
+            const sh = new THREE.Mesh(molotovShardGeo, mat);
+            sh.position.copy(point).addScaledVector(n, 0.05);
+            const spd = 2.8 + Math.random() * 3.8;
+            const vel = n.clone().multiplyScalar(spd * 0.55).add(new THREE.Vector3((Math.random() - 0.5) * spd, 0.9 + Math.random() * 2.4, (Math.random() - 0.5) * spd));
+            wtFxGroup.add(sh);
+            wtParticles.push({ mesh: sh, vel, life: 0.45 + Math.random() * 0.35, maxLife: 0.80, grav: 10.5, grow: 0 });
+          }
+
+          // Initial fireball splash burst
+          for (let i = 0; i < 18; i++) {
+            const mat = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xfef08a : (i % 2 === 0 ? 0xff7b00 : 0xef4444), transparent: true, opacity: 0.95, depthWrite: false });
+            const fb = new THREE.Mesh(dustGeo, mat);
+            fb.position.copy(point).addScaledVector(n, 0.08);
+            const ang = Math.random() * Math.PI * 2;
+            const rSpd = 1.2 + Math.random() * 2.4;
+            const vel = new THREE.Vector3(Math.cos(ang) * rSpd, 1.2 + Math.random() * 2.5, Math.sin(ang) * rSpd);
+            wtFxGroup.add(fb);
+            wtParticles.push({ mesh: fb, vel, life: 0.35 + Math.random() * 0.25, maxLife: 0.60, grav: -1.4, grow: 2.2 });
+          }
+
+          // Persistent scorch mark in decal pool
+          const scorchMat = new THREE.MeshBasicMaterial({ color: 0x0c0a09, transparent: true, opacity: 0.52, depthWrite: false, side: THREE.DoubleSide });
+          const scorch = new THREE.Mesh(molotovScorchGeo, scorchMat);
+          scorch.position.copy(point).addScaledVector(n, 0.012);
+          scorch.lookAt(point.clone().add(n));
+          wtFxGroup.add(scorch);
+          wtDecals.push(scorch);
+          if (wtDecals.length > WT_MAX_DECALS) {
+            const old = wtDecals.shift();
+            wtFxGroup.remove(old);
+            old.material.dispose();
+          }
+
+          // 5-second Burning Fire Zone
+          const zoneGrp = new THREE.Group();
+          zoneGrp.position.copy(point);
+          wtFxGroup.add(zoneGrp);
+
+          const poolMat = new THREE.MeshBasicMaterial({ color: 0xff4500, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+          const pool = new THREE.Mesh(molotovPoolGeo, poolMat);
+          pool.position.copy(n).multiplyScalar(0.018);
+          pool.lookAt(n.clone().multiplyScalar(2));
+          zoneGrp.add(pool);
+
+          const flames = [];
+          const flameCount = 9;
+          for (let i = 0; i < flameCount; i++) {
+            const isCenter = i === 0;
+            const ang = (i / (flameCount - 1)) * Math.PI * 2 + Math.random() * 0.45;
+            const rad = isCenter ? 0 : (0.32 + Math.random() * 0.72);
+            const fx = Math.cos(ang) * rad;
+            const fz = Math.sin(ang) * rad;
+            const baseScale = isCenter ? 1.25 : (0.68 + Math.random() * 0.48);
+
+            const outerMat = new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xff5500 : 0xea380c, transparent: true, opacity: 0.82, depthWrite: false });
+            const outer = new THREE.Mesh(molotovFlameGeo, outerMat);
+            outer.position.set(fx, 0.34 * baseScale, fz);
+            outer.scale.set(baseScale, baseScale, baseScale);
+            zoneGrp.add(outer);
+
+            const innerMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.90, depthWrite: false });
+            const inner = new THREE.Mesh(molotovFlameGeo, innerMat);
+            inner.position.set(fx, 0.24 * baseScale, fz);
+            inner.scale.set(baseScale * 0.56, baseScale * 0.68, baseScale * 0.56);
+            zoneGrp.add(inner);
+
+            flames.push({ outer, inner, baseScale, phase: Math.random() * Math.PI * 2, speed: 9.5 + Math.random() * 6.0 });
+          }
+
+          const fireLight = new THREE.PointLight(0xff5a00, 3.0, 11.5);
+          fireLight.position.set(0, 0.75, 0);
+          zoneGrp.add(fireLight);
+
+          wtFireZones.push({
+            group: zoneGrp,
+            origin: point.clone(),
+            pool,
+            flames,
+            light: fireLight,
+            life: 5.0,
+            maxLife: 5.0,
+            emitAcc: 0
+          });
+        }
         const sparkGeo = new THREE.BoxGeometry(0.025, 0.025, 0.025);
         const dustGeo = new THREE.SphereGeometry(0.055, 6, 6);
         const decalGeo = new THREE.CircleGeometry(0.048, 10);
@@ -11499,6 +11772,7 @@
           muzzleFlash.visible = false;
           muzzleLight.intensity = 0;
           tapeBladeGrp.scale.z = 1.0;
+          molotovHeldModel.visible = true;
           playWtSfx('switch', false);
           updateWtHotbarUI();
         }
@@ -11548,13 +11822,140 @@
           } else if (wtItemIdx === 1) {
             wtActionDur = 0.40;
             wtActionTimer = wtActionDur;
-          } else {
+          } else if (wtItemIdx === 2) {
             wtActionDur = 0.30;
+            wtActionTimer = wtActionDur;
+          } else {
+            wtActionDur = 0.52;
             wtActionTimer = wtActionDur;
           }
         }
 
         function updateWtHandAndFx(dt, now) {
+          // Update flying Molotov projectiles
+          if (wtMolotovProjectiles.length > 0) {
+            const solidMeshes = collectRayMeshes(SOLID_GROUPS);
+            for (let i = wtMolotovProjectiles.length - 1; i >= 0; i--) {
+              const pr = wtMolotovProjectiles[i];
+              pr.life -= dt;
+              const prevPos = pr.pos.clone();
+              pr.vel.y -= 11.5 * dt;
+              const nextPos = prevPos.clone().addScaledVector(pr.vel, dt);
+              const stepVec = nextPos.clone().sub(prevPos);
+              const stepLen = stepVec.length();
+
+              let hitPt = null;
+              let hitNorm = new THREE.Vector3(0, 1, 0);
+              if (stepLen > 0.0001) {
+                raycaster.set(prevPos, stepVec.clone().normalize());
+                raycaster.near = 0.0;
+                raycaster.far = stepLen + 0.08;
+                const hits = raycaster.intersectObjects(solidMeshes, false);
+                if (hits.length > 0) {
+                  hitPt = hits[0].point.clone();
+                  if (hits[0].face) {
+                    hitNorm = hits[0].face.normal.clone().transformDirection(hits[0].object.matrixWorld).normalize();
+                    if (hitNorm.dot(stepVec) > 0) hitNorm.negate();
+                  }
+                }
+              }
+              if (!hitPt && nextPos.y <= -0.05) {
+                hitPt = new THREE.Vector3(nextPos.x, -0.05, nextPos.z);
+                hitNorm = new THREE.Vector3(0, 1, 0);
+              }
+
+              if (hitPt || pr.life <= 0) {
+                wtFxGroup.remove(pr.mesh);
+                wtMolotovProjectiles.splice(i, 1);
+                detonateMolotov(hitPt || nextPos, hitNorm);
+                continue;
+              }
+
+              pr.pos.copy(nextPos);
+              pr.mesh.position.copy(nextPos);
+              pr.mesh.rotation.x += dt * 11.5;
+              pr.mesh.rotation.z += dt * 6.0;
+              pr.trailAcc += dt;
+              if (pr.trailAcc >= 0.025) {
+                pr.trailAcc = 0;
+                const tMat = new THREE.MeshBasicMaterial({ color: Math.random() > 0.35 ? 0xff7b00 : 0xfef08a, transparent: true, opacity: 0.9, depthWrite: false });
+                const sp = new THREE.Mesh(sparkGeo, tMat);
+                sp.position.copy(nextPos);
+                sp.scale.set(1.5, 1.5, 1.5);
+                wtFxGroup.add(sp);
+                wtParticles.push({ mesh: sp, vel: new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.8 + Math.random() * 0.8, (Math.random() - 0.5) * 0.6), life: 0.22, maxLife: 0.22, grav: -0.6, grow: 1.4 });
+              }
+            }
+          }
+
+          // Update 5-second burning Molotov fire zones
+          for (let i = wtFireZones.length - 1; i >= 0; i--) {
+            const fz = wtFireZones[i];
+            fz.life -= dt;
+            if (fz.life <= 0) {
+              fz.flames.forEach((fl) => {
+                fl.outer.material.dispose();
+                fl.inner.material.dispose();
+              });
+              fz.pool.material.dispose();
+              wtFxGroup.remove(fz.group);
+              wtFireZones.splice(i, 1);
+              continue;
+            }
+            const fade = fz.life < 0.8 ? (fz.life / 0.8) : 1.0;
+            const tSec = now * 0.001;
+            fz.pool.material.opacity = 0.42 * fade * (0.88 + Math.sin(tSec * 14 + i) * 0.12);
+            fz.light.intensity = (2.6 + Math.sin(tSec * 23 + i * 2.1) * 0.65 + Math.cos(tSec * 37) * 0.35) * fade;
+            for (let j = 0; j < fz.flames.length; j++) {
+              const fl = fz.flames[j];
+              const flick = 0.76 + Math.sin(tSec * fl.speed + fl.phase) * 0.24 + Math.cos(tSec * (fl.speed * 1.6) + fl.phase) * 0.10;
+              const swayX = Math.sin(tSec * 7.5 + fl.phase) * 0.14;
+              const swayZ = Math.cos(tSec * 6.8 + fl.phase) * 0.14;
+              const sY = fl.baseScale * flick * fade;
+              const sXZ = fl.baseScale * (0.88 + 0.16 * flick) * Math.max(0.2, fade);
+              fl.outer.scale.set(sXZ, Math.max(0.05, sY), sXZ);
+              fl.outer.position.y = 0.34 * sY;
+              fl.outer.rotation.set(swayX, tSec * 1.4 + fl.phase, swayZ);
+              fl.outer.material.opacity = 0.82 * fade;
+              fl.inner.scale.set(sXZ * 0.56, Math.max(0.04, sY * 0.68), sXZ * 0.56);
+              fl.inner.position.y = 0.24 * sY;
+              fl.inner.rotation.set(swayX * 0.7, -tSec * 1.8 + fl.phase, swayZ * 0.7);
+              fl.inner.material.opacity = 0.90 * fade;
+            }
+            // Emit rising embers and smoke puffs
+            fz.emitAcc += dt;
+            if (fz.emitAcc >= 0.065 && fade > 0.15) {
+              fz.emitAcc = 0;
+              const ang = Math.random() * Math.PI * 2;
+              const rad = Math.random() * 0.95;
+              const px = fz.origin.x + Math.cos(ang) * rad;
+              const pz = fz.origin.z + Math.sin(ang) * rad;
+              const eMat = new THREE.MeshBasicMaterial({ color: Math.random() > 0.3 ? 0xff9f1c : 0xfef08a, transparent: true, opacity: 0.95, depthWrite: false });
+              const em = new THREE.Mesh(sparkGeo, eMat);
+              em.position.set(px, fz.origin.y + 0.25 + Math.random() * 0.3, pz);
+              wtFxGroup.add(em);
+              wtParticles.push({ mesh: em, vel: new THREE.Vector3((Math.random() - 0.5) * 0.8, 1.8 + Math.random() * 1.6, (Math.random() - 0.5) * 0.8), life: 0.55 + Math.random() * 0.35, maxLife: 0.90, grav: -0.35, grow: 0 });
+              if (Math.random() > 0.35) {
+                const sMat = new THREE.MeshBasicMaterial({ color: 0x27272a, transparent: true, opacity: 0.42 * fade, depthWrite: false });
+                const sm = new THREE.Mesh(dustGeo, sMat);
+                sm.position.set(px, fz.origin.y + 0.55, pz);
+                wtFxGroup.add(sm);
+                wtParticles.push({ mesh: sm, vel: new THREE.Vector3((Math.random() - 0.5) * 0.45, 1.3 + Math.random() * 0.7, (Math.random() - 0.5) * 0.45), life: 0.85 + Math.random() * 0.4, maxLife: 1.25, grav: -0.25, grow: 3.6 });
+              }
+            }
+          }
+
+          // Flicker held Molotov wick flame
+          if (molotovHeldModel && molotovHeldModel.userData.flameGrp) {
+            const fg = molotovHeldModel.userData.flameGrp;
+            const flk = 0.82 + Math.sin(now * 0.022) * 0.18 + Math.cos(now * 0.037) * 0.08;
+            fg.scale.set(0.9 + 0.15 * flk, flk, 0.9 + 0.15 * flk);
+            fg.rotation.z = Math.sin(now * 0.015) * 0.16;
+            if (molotovHeldModel.userData.flameLight) {
+              molotovHeldModel.userData.flameLight.intensity = (wtItemIdx === 3 && wtHandRoot.visible && molotovHeldModel.visible) ? (1.05 + Math.sin(now * 0.028) * 0.30) : 0;
+            }
+          }
+
           for (let i = wtParticles.length - 1; i >= 0; i--) {
             const pt = wtParticles[i];
             pt.life -= dt;
@@ -11643,7 +12044,7 @@
                 rotX += -0.93 * k;
                 rotZ += 0.18 * k;
               }
-            } else {
+            } else if (wtItemIdx === 2) {
               if (p < 0.25) {
                 const u = p / 0.25;
                 offX += u * 0.09;
@@ -11677,12 +12078,40 @@
                 rotZ += 0.65 * k;
                 tapeBladeGrp.scale.z = 1.0 + k * 1.4;
               }
+            } else {
+              // Molotov overhand throw animation
+              if (p < 0.28) {
+                const u = p / 0.28;
+                offY += u * 0.12;
+                offZ += u * 0.12;
+                rotX += u * 0.78;
+                rotZ -= u * 0.16;
+                molotovHeldModel.visible = true;
+              } else if (p < 0.58) {
+                const u = (p - 0.28) / 0.30;
+                offY += 0.12 - u * 0.22;
+                offZ += 0.12 - u * 0.28;
+                rotX += 0.78 - u * 1.72;
+                rotZ += -0.16 + u * 0.24;
+                if (!wtActionDidHit && u >= 0.35) {
+                  wtActionDidHit = true;
+                  launchMolotovProjectile();
+                  molotovHeldModel.visible = false;
+                }
+              } else {
+                const u = (p - 0.58) / 0.42;
+                molotovHeldModel.visible = u > 0.20;
+                const k = 1 - u;
+                offY -= k * 0.22;
+                rotX -= k * 0.52;
+              }
             }
           } else {
             pSlideGrp.position.z = 0;
             muzzleFlash.visible = false;
             muzzleLight.intensity = 0;
             tapeBladeGrp.scale.z = 1.0;
+            molotovHeldModel.visible = true;
           }
 
           if (wtShakeAmt > 0.0005) {
@@ -11706,6 +12135,7 @@
           if (e.key === '1') selectWtItem(0);
           else if (e.key === '2') selectWtItem(1);
           else if (e.key === '3') selectWtItem(2);
+          else if (e.key === '4') selectWtItem(3);
           else if (e.code === 'KeyF') triggerWtItemAction();
         });
 
@@ -11732,14 +12162,36 @@
             exitWalkthrough();
             return;
           }
-          if (e.code === 'Space') { e.preventDefault(); triggerJump(); return; }
+          if (e.shiftKey) wt.keys.fast = true;
+          const isSpace = (e.code === 'Space' || e.key === ' ' || e.keyCode === 32);
+          if (isSpace) {
+            e.preventDefault();
+            e.stopPropagation();
+            if (document.activeElement && document.activeElement.tagName === 'BUTTON') {
+              document.activeElement.blur();
+            }
+            wt.keys.jump = true;
+            triggerJump();
+            return;
+          }
+          if (!e.repeat && (e.code === 'KeyW' || e.code === 'ArrowUp')) {
+            const nowTap = performance.now();
+            if (nowTap - wt.lastWTapAt < 280) wt.doubleTapSprint = true;
+            wt.lastWTapAt = nowTap;
+          }
           const k = KEY_MAP[e.code];
           if (k) { wt.keys[k] = true; e.preventDefault(); }
         }, true);
         window.addEventListener('keyup', (e) => {
+          const isSpace = (e.code === 'Space' || e.key === ' ' || e.keyCode === 32);
+          if (isSpace) { wt.keys.jump = false; }
+          if (e.code === 'KeyW' || e.code === 'ArrowUp') { wt.doubleTapSprint = false; }
           const k = KEY_MAP[e.code];
-          if (k) wt.keys[k] = false;
-        });
+          if (k) {
+            if (k === 'fast') wt.keys.fast = !!e.shiftKey;
+            else wt.keys[k] = false;
+          }
+        }, true);
 
         // Wire UI Buttons
         if (btnOpen) {
@@ -18721,6 +19173,7 @@
         btn.addEventListener('click', () => setActiveBuilding(btn.dataset.presBldgBtn, true));
       });
       window.addEventListener('keydown', (e) => {
+        if (window.__walkthroughActive) return;
         if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT' || e.target.isContentEditable)) return;
         if (e.ctrlKey || e.metaKey || e.altKey) return;
         const map = { '0': 'ALL', '1': 'A', '2': 'B', '3': 'C', '4': 'D' };
@@ -18731,6 +19184,6 @@
       applyBuildingGroupVisibility();
     })();
   </script>
-  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T07:50:10.232Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true,"concreteFinish":false},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false,"concreteFinish":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false,"concreteFinish":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19:B1":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
+  <script id="embedded-user-state" type="application/json">{"version":2,"pmSchemaVersion":5,"savedAt":"2026-12-21T08:17:37.156Z","concreteMode":true,"concreteStyle":"revit","revitCharcoalMigrated":true,"revitNaturalMigrated":true,"overheadBeamsMigrated":true,"revitPhotoTexMigrated":true,"dirtyFoundations":[],"dirtyColumns":[],"columnsModified":false,"beamsModified":false,"foundations":[],"columns":[],"beams":[],"rampsModified":false,"ramps":[],"slabsModified":false,"slabs":[],"liftCoresModified":false,"liftCores":[],"progressGroups":[{"id":"done","name":"ทำเสร็จแล้ว (Done — ผิวปูน)","color":"#78716c","visible":true,"concreteFinish":true},{"id":"last_week","name":"อาทิตย์ที่ผ่านมา (Last Week)","color":"#10b981","visible":true},{"id":"next_week","name":"อาทิตย์หน้า (Next Week)","color":"#f97316","visible":false},{"id":"upcoming","name":"แผนถัดไป (Upcoming)","color":"#8b5cf6","visible":false}],"progressAssignments":{"f:1":"done","f:2":"done","f:3":"done","f:4":"done","f:5":"done","f:6":"done","f:7":"done","f:8":"done","f:9":"done","f:10":"done","f:11":"done","f:12":"done","f:13":"done","f:14":"done","f:15":"done","f:16":"done","f:17":"last_week","f:18":"last_week","f:19":"done","f:20":"done","f:21":"done","f:22":"done","f:23":"done","f:24":"done","f:25":"done","f:26":"done","f:27":"done","f:28":"done","f:29":"done","f:30":"done","f:31":"last_week","f:32":"last_week","f:33":"done","f:34":"done","f:35":"done","f:36":"done","f:37":"done","f:38":"done","f:39":"done","f:40":"done","f:41":"done","f:42":"last_week","f:43":"last_week","f:44":"done","f:45":"done","f:46":"done","f:47":"done","f:48":"done","f:49":"done","f:50":"done","f:51":"done","f:52":"done","f:53":"done","f:54":"done","f:55":"done","f:56":"done","f:57":"done","f:58":"done","c:1:B1":"done","c:2:B1":"done","c:3:B1":"done","c:4:B1":"done","c:5:B1":"done","c:6:B1":"done","c:7:B1":"done","c:8:B1":"done","c:9:B1":"done","c:10:B1":"done","c:11:B1":"done","c:12:B1":"done","c:13:B1":"done","c:14:B1":"done","c:15:B1":"done","c:16:B1":"done","c:17:B1":"last_week","c:18:B1":"last_week","c:19":"done","c:20:B1":"done","c:21:B1":"done","c:22:B1":"done","c:23:B1":"done","c:24:B1":"done","c:25:B1":"done","c:26:B1":"done","c:27:B1":"done","c:28:B1":"done","c:29:B1":"done","c:30:B1":"done","c:31:B1":"done","c:32:B1":"done","c:33:B1":"done","c:34:B1":"done","c:35:B1":"done","c:36:B1":"done","c:37:B1":"done","c:38:B1":"last_week","c:39:B1":"last_week","c:40:B1":"done","c:41:B1":"done","c:42:B1":"done","c:43:B1":"done","c:44:B1":"done","c:45:B1":"done","c:46:B1":"done","c:47:B1":"done","c:48:B1":"done","c:49:B1":"last_week","c:50:B1":"last_week","c:51:B1":"done","c:52:B1":"done","c:53:B1":"done","c:54:B1":"done","c:55:B1":"done","c:56:B1":"done","c:57:B1":"done","c:58:B1":"done","c:59:B1":"done","c:60:B1":"done","c:61:B1":"done","c:62:B1":"done","c:63:B1":"done","c:64:B1":"done","c:65:B1":"done","l:LCWB-2:B1":"done","l:LCWB-1A:B1":"done","l:LCWB-1B:B1":"done","l:LCWB-1C:B1":"done","b:10":"last_week","b:11":"last_week","b:21":"last_week","b:62":"last_week","b:64":"last_week"},"appMode":"edit","progressMode":true,"hideUnassigned":true,"showRebarDowels":true,"deletedBeamIds":[],"deletedSlabIds":[],"deletedColIds":[],"deletedRampIds":[],"deletedFoundationIds":[],"addedFoundations":[],"partEdits":{},"deletedPartKeys":[],"dimensionLines":[]}</script>
 </body>
 </html>
