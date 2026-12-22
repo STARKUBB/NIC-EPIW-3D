@@ -2189,51 +2189,51 @@
       </div>
     </div>
 
-    <!-- X Axis Sliders (West - East / Grid B1 - B17) -->
+    <!-- X Axis Sliders (West - East / All Towers A - D) -->
     <div class="rounded-lg bg-slate-500/5 border border-slate-200/80 p-2 space-y-1">
       <div class="flex items-center justify-between text-[10px] font-bold text-rose-700">
         <span>แกน X (ตะวันตก – ตะวันออก)</span>
-        <span id="sb-val-x" class="font-mono">-12.0 .. 120.0 ม.</span>
+        <span id="sb-val-x" class="font-mono">-90.0 .. 270.0 ม.</span>
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">ซ้าย</span>
-        <input id="sb-x-min" type="range" min="-12" max="119" step="0.25" value="-12" class="flex-1 h-1.5 accent-rose-600 cursor-pointer" />
+        <input id="sb-x-min" type="range" min="-90" max="269" step="0.5" value="-90" class="flex-1 h-1.5 accent-rose-600 cursor-pointer" />
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">ขวา</span>
-        <input id="sb-x-max" type="range" min="-11" max="120" step="0.25" value="120" class="flex-1 h-1.5 accent-rose-600 cursor-pointer" />
+        <input id="sb-x-max" type="range" min="-89" max="270" step="0.5" value="270" class="flex-1 h-1.5 accent-rose-600 cursor-pointer" />
       </div>
     </div>
 
-    <!-- Y Axis Sliders (North - South / Grid BA - BJ -> Three.js Z) -->
+    <!-- Y Axis Sliders (North - South -> Three.js Z) -->
     <div class="rounded-lg bg-slate-500/5 border border-slate-200/80 p-2 space-y-1">
       <div class="flex items-center justify-between text-[10px] font-bold text-emerald-700">
-        <span>แกน Y (เหนือ – ใต้ / Grid BA–BJ)</span>
-        <span id="sb-val-z" class="font-mono">-14.0 .. 40.0 ม.</span>
+        <span>แกน Y (เหนือ – ใต้ / อาคาร A–D)</span>
+        <span id="sb-val-z" class="font-mono">-20.0 .. 65.0 ม.</span>
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">เหนือ</span>
-        <input id="sb-z-min" type="range" min="-14" max="39" step="0.25" value="-14" class="flex-1 h-1.5 accent-emerald-600 cursor-pointer" />
+        <input id="sb-z-min" type="range" min="-20" max="64" step="0.25" value="-20" class="flex-1 h-1.5 accent-emerald-600 cursor-pointer" />
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">ใต้</span>
-        <input id="sb-z-max" type="range" min="-13" max="40" step="0.25" value="40" class="flex-1 h-1.5 accent-emerald-600 cursor-pointer" />
+        <input id="sb-z-max" type="range" min="-19" max="65" step="0.25" value="65" class="flex-1 h-1.5 accent-emerald-600 cursor-pointer" />
       </div>
     </div>
 
-    <!-- Elevation Sliders (Bottom - Top -> Three.js Y) -->
+    <!-- Elevation Sliders (Bottom - Top -> Three.js Y, Pile Tips to FL40+) -->
     <div class="rounded-lg bg-slate-500/5 border border-slate-200/80 p-2 space-y-1">
       <div class="flex items-center justify-between text-[10px] font-bold text-blue-700">
         <span>ระดับความสูง EL. (ล่าง – บน)</span>
-        <span id="sb-val-y" class="font-mono">-24.0 .. +10.0 ม.</span>
+        <span id="sb-val-y" class="font-mono">-26.0 .. +132.0 ม.</span>
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">ล่าง</span>
-        <input id="sb-y-min" type="range" min="-24" max="9.5" step="0.1" value="-24" class="flex-1 h-1.5 accent-blue-600 cursor-pointer" />
+        <input id="sb-y-min" type="range" min="-26" max="131.5" step="0.2" value="-26" class="flex-1 h-1.5 accent-blue-600 cursor-pointer" />
       </div>
       <div class="flex items-center gap-2">
         <span class="text-[9px] text-slate-500 w-7 shrink-0">บน</span>
-        <input id="sb-y-max" type="range" min="-23.5" max="10" step="0.1" value="10" class="flex-1 h-1.5 accent-blue-600 cursor-pointer" />
+        <input id="sb-y-max" type="range" min="-25.5" max="132" step="0.2" value="132" class="flex-1 h-1.5 accent-blue-600 cursor-pointer" />
       </div>
     </div>
 
@@ -10030,7 +10030,7 @@
       (function initSectionBoxTool() {
         renderer.localClippingEnabled = true;
 
-        const BOUNDS = { xMin: -12, xMax: 120, zMin: -14, zMax: 40, yMin: -24, yMax: 10 };
+        const BOUNDS = { xMin: -90, xMax: 270, zMin: -20, zMax: 65, yMin: -26, yMax: 132 };
         const state = {
           active: false,
           showCage: true,
@@ -10125,7 +10125,8 @@
 
         const STRUCT_CAP_GROUPS = [
           foundationGroup, columnGroup, liftWallGroup,
-          fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group,
+          fl1Group, pmGroup, p2Group, p3Group, p3cdGroup, transferGroup, fl5Group, fl5gGroup, fl6Group, fl7to40Group,
+          fl1BeamGroup, pmBeamGroup, p2BeamGroup, p3BeamGroup, p3cdBeamGroup, transferBeamGroup, fl5BeamGroup, fl5gBeamGroup, fl6BeamGroup, fl7to40BeamGroup,
           slabGroup, sump1bGroup, wwta2Group, gutterB91Group
         ];
 
@@ -10189,8 +10190,11 @@
           const EPS = 0.008;
           const tmpBox = new THREE.Box3();
 
+          let capCount = 0;
+          const MAX_CAPS = 700;
           function addCapQuad(cx, cy, cz, uSize, vSize, rotX, rotY) {
-            if (uSize < 0.02 || vSize < 0.02) return;
+            if (capCount >= MAX_CAPS || uSize < 0.02 || vSize < 0.02) return;
+            capCount++;
             const geo = new THREE.PlaneGeometry(uSize, vSize);
             // Scale UVs cleanly to world meters so concrete hatch density stays uniform
             const uv = geo.attributes.uv;
@@ -10369,7 +10373,7 @@
         bindPair(sYMin, sYMax, 'yMin', 'yMax', 0.4);
 
         const PRESETS = {
-          'under-fl1': { xMin: -12, xMax: 120, zMin: -14, zMax: 40, yMin: -24, yMax: -0.35 },
+          'under-fl1': { xMin: -90, xMax: 270, zMin: -20, zMax: 65, yMin: -26, yMax: -0.35 },
           'gutter':    { xMin: 55.5, xMax: 65.5, zMin: -5.0, zMax: 31.5, yMin: -2.5, yMax: 0.4 },
           'wwta2':     { xMin: 13.5, xMax: 59.5, zMin: -12.0, zMax: -3.0, yMin: -7.5, yMax: 0.5 },
           'sump1b':    { xMin: 74.0, xMax: 83.0, zMin: 1.5, zMax: 8.5, yMin: -3.5, yMax: 0.5 }
